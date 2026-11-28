@@ -8,11 +8,14 @@ export default function Home() {
       <p className="mt-2 text-gray-500 max-w-md">
         Verified people. Real conversations. No endless swiping.
       </p>
-      <Link
-        to="/login"
+            <Link
+        to="/signup"
         className="mt-8 rounded-full bg-rose-600 px-8 py-3 text-white font-semibold hover:bg-rose-700"
       >
         Get started
+      </Link>
+      <Link to="/login" className="mt-4 text-sm text-rose-600">
+        Already have an account? Log in
       </Link>
     </div>
   )
