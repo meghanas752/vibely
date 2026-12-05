@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { INTENTS } from '../lib/constants'
 import { getAge } from '../lib/utils'
+import ReportModal from '../components/ReportModal'
 import NavBar from '../components/NavBar'
 
 const intentLabel = (value) => INTENTS.find((i) => i.value === value)?.label ?? ''
@@ -18,6 +19,7 @@ export default function Picks() {
   const [acting, setActing] = useState(false)
   const [matchWith, setMatchWith] = useState(null)
   const [error, setError] = useState('')
+  const [reporting, setReporting] = useState(false)
 
   // 1. Load today's picks + their profile details
   const loadPicks = useCallback(async () => {
@@ -104,17 +106,25 @@ export default function Picks() {
 
   const sharedInterests = current?.interests?.filter((i) => me?.interests?.includes(i)) ?? []
 
-  return (
+    return (
     <div className="min-h-screen bg-rose-50">
       <NavBar />
       <main className="mx-auto max-w-lg px-4 py-6">
 
-        {me && me.verification_status !== 'verified' && (
+        {me && me.verification_status === 'unverified' && (
           <div className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
             ⏳ Your verification is under review. You can browse now, and you'll appear in
             other people's picks once you're verified.
           </div>
         )}
+        {me && me.verification_status === 'rejected' && (
+          <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+            ❌ We couldn't verify your selfie. Please retake it with a clear face and a ✌️ pose.{' '}
+            <Link to="/verify" className="font-semibold underline">Retake selfie →</Link>
+          </div>
+        )}
+
+        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
         {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
@@ -208,6 +218,15 @@ export default function Picks() {
                 ♥ Like
               </button>
             </div>
+                        <button onClick={() => setReporting(true)}
+              className="mt-3 w-full text-center text-xs text-gray-400 hover:text-red-600">
+              Report this profile
+            </button>
+            {reporting && (
+              <ReportModal targetId={current.id} targetName={current.full_name}
+                onClose={() => setReporting(false)}
+                onDone={() => { setReporting(false); setIndex((i) => i + 1) }} />
+            )}
           </>
         )}
       </main>

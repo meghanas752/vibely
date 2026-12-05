@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { getAge } from '../lib/utils'
+import ReportModal from '../components/ReportModal'
 
 export default function Chat() {
   const { matchId } = useParams()          // the id from the URL /chat/:matchId
@@ -17,6 +18,8 @@ export default function Chat() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const bottomRef = useRef(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   // Load match info + photos (real if unlocked, blurred preview if not)
   const loadMatch = useCallback(async () => {

@@ -41,3 +41,11 @@ export const MIN_PHOTOS = 2
 export const MAX_PHOTOS = 6
 export const MIN_INTERESTS = 3
 export const MAX_INTERESTS = 5
+export const REPORT_REASONS = [
+  { value: 'fake_profile', label: 'Fake profile or scam' },
+  { value: 'harassment', label: 'Harassment or abusive messages' },
+  { value: 'inappropriate_content', label: 'Inappropriate photos or content' },
+  { value: 'spam', label: 'Spam or selling something' },
+  { value: 'underage', label: 'Seems to be under 18' },
+  { value: 'other', label: 'Something else' },
+]
