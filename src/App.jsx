@@ -8,6 +8,9 @@ import Onboarding from './pages/Onboarding'
 import Picks from './pages/Picks'
 import Matches from './pages/Matches'
 import Chat from './pages/Chat'
+import AccountStatus from './pages/AccountStatus'
+import Verify from './pages/Verify'
+import Admin from './pages/Admin'
 
 export default function App() {
   return (
@@ -24,6 +27,9 @@ export default function App() {
           <Route path="/picks" element={<ProtectedRoute><Picks /></ProtectedRoute>} />
           <Route path="/matches" element={<ProtectedRoute><Matches /></ProtectedRoute>} />
           <Route path="/chat/:matchId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+          <Route path="/verify" element={<ProtectedRoute><Verify /></ProtectedRoute>} />
+          <Route path="/account-status" element={<ProtectedRoute><AccountStatus /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
