@@ -22,6 +22,7 @@ export default function Privacy() {
 
         <Section title="1. What we collect">
           <ul className="list-disc space-y-1 pl-5">
+             <li><b>Payments:</b> if you buy Premium, we store the plan, amount and Razorpay order/payment IDs. Your card, UPI or bank details are handled by Razorpay and never reach our servers.</li>
             <li><b>Account:</b> email address and password (stored only as a secure hash).</li>
             <li><b>Profile:</b> first name, date of birth (only your age is shown), gender, who you're interested in, city and area, bio, interests, intent and prompt answers.</li>
             <li><b>Photos:</b> your profile photos, plus a tiny blurred preview of each.</li>

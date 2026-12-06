@@ -21,6 +21,28 @@ const ALWAYS_FREE = [
   'Your compatibility score and "Why you vibe"',
 ]
 
+// Load Razorpay's checkout script only when the user is about to pay
+function loadRazorpay() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true)
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+}
+
+// Call an Edge Function and show its real error message if it fails
+async function callFunction(name, body) {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    const details = await error.context?.json?.().catch(() => null)
+    throw new Error(details?.error ?? error.message)
+  }
+  return data
+}
+
 export default function Premium() {
   const { user } = useAuth()
   const [isPremium, setIsPremium] = useState(null)
@@ -34,18 +56,54 @@ export default function Premium() {
       .then(({ data }) => setIsPremium(!!data?.is_premium))
   }, [user.id])
 
+  const selected = PLANS.find((p) => p.id === plan)
+
   async function pay() {
     setPaying(true)
     setError('')
-    await new Promise((resolve) => setTimeout(resolve, 1200))   // simulate payment processing
-    const { error } = await supabase.rpc('activate_premium_demo')
-    setPaying(false)
-    if (error) return setError(error.message)
-    setIsPremium(true)
-    setCheckout(false)
-  }
+    try {
+      if (!(await loadRazorpay())) throw new Error('Could not load the payment window. Check your internet.')
 
-  const selected = PLANS.find((p) => p.id === plan)
+      // 1. Server creates the order and decides the price
+      const order = await callFunction('create-order', { plan })
+
+      // 2. Open Razorpay Checkout
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: 'Vibely',
+        description: `Premium, ${selected.name}`,
+        prefill: { email: user.email },
+        theme: { color: '#e11d48' },
+
+        // 3. Payment succeeded → server verifies it → Premium activated
+        handler: async (response) => {
+          try {
+            await callFunction('verify-payment', response)
+            setIsPremium(true)
+            setCheckout(false)
+          } catch (err) {
+            setError(err.message)
+          } finally {
+            setPaying(false)
+          }
+        },
+        modal: { ondismiss: () => setPaying(false) },   // user closed the popup
+      })
+
+      rzp.on('payment.failed', (r) => {
+        setError(r.error?.description ?? 'Payment failed. Please try again.')
+        setPaying(false)
+      })
+
+      rzp.open()
+    } catch (err) {
+      setError(err.message)
+      setPaying(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-rose-50">
@@ -79,7 +137,9 @@ export default function Premium() {
                   plan === p.id ? 'border-rose-600' : 'border-transparent'}`}>
                 <div className="flex items-baseline justify-between">
                   <p className="font-semibold text-gray-800">{p.name}</p>
-                  <p className="text-xl font-bold text-gray-900">₹{p.price}<span className="text-sm font-normal text-gray-500">{p.per}</span></p>
+                  <p className="text-xl font-bold text-gray-900">
+                    ₹{p.price}<span className="text-sm font-normal text-gray-500">{p.per}</span>
+                  </p>
                 </div>
                 {p.note && <p className="text-sm text-green-600">{p.note}</p>}
               </button>
@@ -97,18 +157,18 @@ export default function Premium() {
         </p>
       </main>
 
-      {/* Demo checkout */}
+      {/* Payment summary before opening Razorpay */}
       {checkout && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 px-4">
           <div className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6">
             <p className="rounded-lg bg-amber-50 p-2 text-center text-xs font-semibold text-amber-800">
-              DEMO MODE: no real payment is taken
+              TEST MODE: use Razorpay test payment details. No real money is charged.
             </p>
             <h2 className="text-lg font-semibold text-gray-800">Vibely Premium, {selected.name}</h2>
             <p className="text-3xl font-bold text-gray-900">₹{selected.price}</p>
             <p className="text-sm text-gray-500">
-              In the live app this opens Razorpay (UPI, cards, netbanking). Payment is verified
-              on our server before Premium is activated.
+              Secure payment by Razorpay (UPI, cards, netbanking). Your payment is verified on our
+              server before Premium is activated.
             </p>
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="flex gap-2">
@@ -116,7 +176,7 @@ export default function Premium() {
                 className="flex-1 rounded-full border py-2 text-gray-700">Cancel</button>
               <button onClick={pay} disabled={paying}
                 className="flex-1 rounded-full bg-rose-600 py-2 font-semibold text-white disabled:opacity-50">
-                {paying ? 'Processing...' : 'Pay (demo)'}
+                {paying ? 'Processing...' : 'Pay with Razorpay'}
               </button>
             </div>
           </div>
