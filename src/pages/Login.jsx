@@ -53,7 +53,9 @@ export default function Login() {
           value={password} onChange={(e) => setPassword(e.target.value)}
           className="w-full rounded-lg border px-4 py-2 focus:outline-rose-500"
         />
-
+                <p className="text-right text-sm">
+          <Link to="/forgot-password" className="text-rose-600">Forgot password?</Link>
+        </p>
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <button disabled={loading}

@@ -17,6 +17,10 @@ export default function Home() {
       <Link to="/login" className="mt-4 text-sm text-rose-600">
         Already have an account? Log in
       </Link>
+            <p className="mt-10 text-xs text-gray-400">
+        <Link to="/privacy" className="hover:text-rose-600">Privacy</Link> ·{' '}
+        <Link to="/terms" className="hover:text-rose-600">Terms</Link>
+      </p>
     </div>
   )
 }

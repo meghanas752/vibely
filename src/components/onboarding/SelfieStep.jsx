@@ -9,6 +9,7 @@ export default function SelfieStep({ userId, onBack, onDone }) {
   const [cameraOn, setCameraOn] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+    const [hasSelfie, setHasSelfie] = useState(false)
 
   const videoRef = useRef(null)    // the <video> element showing the camera
   const streamRef = useRef(null)   // the live camera stream
@@ -47,6 +48,12 @@ export default function SelfieStep({ userId, onBack, onDone }) {
     return () => streamRef.current?.getTracks().forEach((track) => track.stop())
   }, [])
 
+    // Already submitted a selfie earlier? (e.g. when editing the profile)
+  useEffect(() => {
+    supabase.from('profiles').select('selfie_path').eq('id', userId).single()
+      .then(({ data }) => setHasSelfie(!!data?.selfie_path))
+  }, [userId])
+
   // 4. Capture the current video frame as a photo
   function takePhoto() {
     const video = videoRef.current
@@ -80,7 +87,10 @@ export default function SelfieStep({ userId, onBack, onDone }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!file) return setError('Please take or upload your verification selfie.')
+       if (!file) {
+      if (hasSelfie) return onDone()   // keep the existing selfie
+      return setError('Please take or upload your verification selfie.')
+    }
 
     setLoading(true)
     try {

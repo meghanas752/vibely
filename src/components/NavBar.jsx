@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 
@@ -10,18 +10,12 @@ const linkClass = ({ isActive }) =>
 
 export default function NavBar() {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     supabase.from('profiles').select('is_admin').eq('id', user.id).single()
       .then(({ data }) => setIsAdmin(!!data?.is_admin))
   }, [user.id])
-
-  async function logout() {
-    await supabase.auth.signOut()
-    navigate('/')
-  }
 
   return (
     <header className="sticky top-0 z-10 border-b bg-white/90 backdrop-blur">
@@ -30,8 +24,9 @@ export default function NavBar() {
         <nav className="flex items-center gap-1">
           <NavLink to="/picks" className={linkClass}>Picks</NavLink>
           <NavLink to="/matches" className={linkClass}>Matches</NavLink>
+          <NavLink to="/likes" className={linkClass}>Likes</NavLink>
           {isAdmin && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
-          <button onClick={logout} className="ml-1 text-sm text-gray-500">Log out</button>
+          <NavLink to="/settings" className={linkClass} title="Settings">⚙️</NavLink>
         </nav>
       </div>
     </header>
