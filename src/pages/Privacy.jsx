@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import BackLink from '../components/BackLink'
 
 function Section({ title, children }) {
   return (
@@ -13,7 +13,7 @@ export default function Privacy() {
   return (
     <div className="min-h-screen bg-rose-50 px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-white p-8 shadow">
-        <Link to="/" className="text-sm text-rose-600">← Vibely</Link>
+        <BackLink />
         <h1 className="text-3xl font-bold text-gray-900">Privacy Policy</h1>
         <p className="text-sm text-gray-500">
           Vibely is a demo product built as part of an eLitmus assignment. This policy explains
@@ -22,13 +22,13 @@ export default function Privacy() {
 
         <Section title="1. What we collect">
           <ul className="list-disc space-y-1 pl-5">
-             <li><b>Payments:</b> if you buy Premium, we store the plan, amount and Razorpay order/payment IDs. Your card, UPI or bank details are handled by Razorpay and never reach our servers.</li>
             <li><b>Account:</b> email address and password (stored only as a secure hash).</li>
             <li><b>Profile:</b> first name, date of birth (only your age is shown), gender, who you're interested in, city and area, bio, interests, intent and prompt answers.</li>
             <li><b>Photos:</b> your profile photos, plus a tiny blurred preview of each.</li>
-            <li><b>Verification selfie:</b> used only to confirm you are the person in your photos.</li>
+            <li><b>Verification selfie:</b> a live camera selfie in a randomly assigned pose, used only to confirm you are the person in your photos.</li>
             <li><b>Compatibility answers:</b> used only to calculate match scores.</li>
             <li><b>Activity:</b> likes, passes, matches, messages, reports and blocks.</li>
+            <li><b>Payments:</b> if you buy Premium, we store the plan, amount and Razorpay order/payment IDs. Your card, UPI or bank details are handled by Razorpay and never reach our servers.</li>
           </ul>
         </Section>
 

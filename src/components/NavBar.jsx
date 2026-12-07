@@ -28,7 +28,7 @@ function MeAvatar({ me, className }) {
 export default function NavBar() {
   const { user } = useAuth()
   const location = useLocation()
-  const [me, setMe] = useState({ name: '', photoUrl: null, isAdmin: false, isPremium: false })
+  const [me, setMe] = useState({ name: '', photoUrl: null, isAdmin: false, isPremium: false ,loaded:false})
   const [counts, setCounts] = useState({ matches: 0, likes: 0 })
 
   // Who am I? (name, photo, admin, premium)
@@ -43,13 +43,15 @@ export default function NavBar() {
         const { data: signed } = await supabase.storage.from('photos').createSignedUrl(photo.path, 3600)
         photoUrl = signed?.signedUrl ?? null
       }
-      setMe({ name: p?.full_name ?? '', photoUrl, isAdmin: !!p?.is_admin, isPremium: !!p?.is_premium })
+      setMe({ name: p?.full_name ?? '', photoUrl, isAdmin: !!p?.is_admin, isPremium: !!p?.is_premium,loaded: true })
     }
     loadMe()
   }, [user.id])
 
-  // Badge counts, refreshed whenever the page changes
+ 
+   // Badge counts, refreshed whenever the page changes (not needed for admins)
   useEffect(() => {
+    if (!me.loaded || me.isAdmin) return
     async function loadCounts() {
       const [{ data: matches }, { data: likes }] = await Promise.all([
         supabase.rpc('get_my_matches'),
@@ -61,7 +63,7 @@ export default function NavBar() {
       setCounts({ matches: unread + yourMove, likes: likes ?? 0 })
     }
     loadCounts()
-  }, [location.pathname])
+  }, [location.pathname, me.loaded, me.isAdmin])
 
   // Leave room for the bottom tab bar on phones
   useEffect(() => {
@@ -69,21 +71,24 @@ export default function NavBar() {
     return () => document.body.classList.remove('has-tabbar')
   }, [])
 
-    const tabs = [
-    { to: '/picks', label: 'Picks', icon: Compass },
-    { to: '/matches', label: 'Matches', icon: MessagesSquare, count: counts.matches },
-    { to: '/likes', label: 'Likes', icon: Heart, count: counts.likes },
-    { to: '/meetups', label: 'Meetups', icon: CalendarDays },
-    ...(me.isAdmin ? [{ to: '/admin', label: 'Admin', icon: LayoutDashboard }] : []),
-  ]
+      // Admins are moderators: they only get the dashboard. Daters get the app tabs.
+  const tabs = !me.loaded ? [] : me.isAdmin
+    ? [{ to: '/admin', label: 'Admin dashboard', icon: LayoutDashboard }]
+    : [
+        { to: '/picks', label: 'Picks', icon: Compass },
+        { to: '/matches', label: 'Matches', icon: MessagesSquare, count: counts.matches },
+        { to: '/likes', label: 'Likes', icon: Heart, count: counts.likes },
+        { to: '/meetups', label: 'Meetups', icon: CalendarDays },
+      ]
   const firstName = me.name.split(' ')[0]
 
   return (
     <>
+    
       {/* Top header */}
       <header className="sticky top-0 z-20 border-b border-rose-100 bg-white/90 backdrop-blur">
         <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center px-4 py-2.5">
-          <Link to="/picks" className="justify-self-start" aria-label="Vibely home">
+                    <Link to={me.isAdmin ? '/admin' : '/picks'} className="justify-self-start" aria-label="Vibely home">
             <Logo />
           </Link>
 

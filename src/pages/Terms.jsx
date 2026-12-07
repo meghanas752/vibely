@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import BackLink from '../components/BackLink'
 
 function Section({ title, children }) {
   return (
@@ -13,7 +13,7 @@ export default function Terms() {
   return (
     <div className="min-h-screen bg-rose-50 px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-white p-8 shadow">
-        <Link to="/" className="text-sm text-rose-600">← Vibely</Link>
+        <BackLink />
         <h1 className="text-3xl font-bold text-gray-900">Terms & Community Guidelines</h1>
         <p className="text-sm text-gray-500">Vibely is a demo product built as part of an eLitmus assignment.</p>
 
@@ -21,7 +21,7 @@ export default function Terms() {
           <ul className="list-disc space-y-1 pl-5">
             <li>You must be 18 or older.</li>
             <li>One account per person, with your real identity and your own photos.</li>
-            <li>You must complete selfie verification to appear in other people's picks.</li>
+            <li>You must complete live selfie verification to appear in other people's picks.</li>
           </ul>
         </Section>
 
@@ -47,8 +47,8 @@ export default function Terms() {
         <Section title="4. Premium">
           <p>
             Premium is an optional subscription that adds convenience (more daily picks, seeing who liked you).
-            Safety features and chatting with matches are always free. In this demo, payments are simulated
-            and no money is charged.
+            Safety features and chatting with matches are always free. Payments are processed by Razorpay;
+            this demo runs in Razorpay test mode, so no real money is charged.
           </p>
         </Section>
 

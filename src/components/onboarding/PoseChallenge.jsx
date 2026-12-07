@@ -64,9 +64,7 @@ export default function PoseChallenge({ onPose }) {
           </p>
         </div>
       </div>
-      <p className="mt-3 text-sm text-rose-700">
-        Each person gets a random pose, so an old or borrowed photo can't pass verification.
-      </p>
+      
       {rerollsLeft > 0 && (
         <button
           type="button"

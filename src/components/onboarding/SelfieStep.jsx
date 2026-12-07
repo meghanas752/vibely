@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BadgeCheck, Camera, RotateCcw, Sun, Upload } from 'lucide-react'
+import { BadgeCheck, Camera, RotateCcw   } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { resizeImage } from '../../lib/images'
 import StepButtons from './StepButtons'
@@ -35,7 +35,7 @@ export default function SelfieStep({ userId, onBack, onDone }) {
       streamRef.current = stream
       setCameraOn(true)
     } catch {
-      setError('We couldn’t open your camera. Allow camera access in your browser, or upload a photo instead.')
+            setError('We couldn’t open your camera. Allow camera access in your browser settings, then try again. A live selfie is needed to verify your profile.')
     }
   }
 
@@ -64,15 +64,7 @@ export default function SelfieStep({ userId, onBack, onDone }) {
     }, 'image/jpeg', 0.9)
   }
 
-  function handleFile(e) {
-    const f = e.target.files[0]
-    e.target.value = ''
-    if (!f) return
-    if (!f.type.startsWith('image/')) return setError('Choose an image file.')
-    setError('')
-    setFile(f)
-    setPreviewUrl(URL.createObjectURL(f))
-  }
+  
 
   function retake() {
     setFile(null)
@@ -120,10 +112,7 @@ export default function SelfieStep({ userId, onBack, onDone }) {
         <>
           <PoseChallenge onPose={setPose} />
 
-          <ul className="grid gap-3 sm:grid-cols-2">
-            <li className="flex items-center gap-2 rounded-2xl bg-rose-50 p-3 text-sm font-semibold"><Sun size={18} className="text-marigold-500" /> Good light</li>
-            <li className="flex items-center gap-2 rounded-2xl bg-rose-50 p-3 text-sm font-semibold"><Camera size={18} className="text-rose-600" /> Face clearly visible</li>
-          </ul>
+          
 
           {/* Camera / preview frame */}
           <div className="relative mx-auto flex aspect-[3/4] w-full max-w-xs items-center justify-center overflow-hidden rounded-[1.75rem] bg-rose-900">
@@ -159,16 +148,10 @@ export default function SelfieStep({ userId, onBack, onDone }) {
             ) : previewUrl ? (
               <button type="button" onClick={retake} className="btn-secondary"><RotateCcw size={18} /> Retake</button>
             ) : (
-              <>
-                <button type="button" onClick={startCamera} disabled={!pose}
-                  className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">
-                  <Camera size={18} /> Open camera
-                </button>
-                <label className={`btn-secondary ${pose ? 'cursor-pointer' : 'pointer-events-none opacity-50'}`}>
-                  <Upload size={18} /> Upload a photo
-                  <input type="file" accept="image/*" hidden disabled={!pose} onChange={handleFile} />
-                </label>
-              </>
+                            <button type="button" onClick={startCamera} disabled={!pose}
+                className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">
+                <Camera size={18} /> Open camera
+              </button>
             )}
           </div>
         </>

@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { getAge } from '../lib/utils'
 import NavBar from '../components/NavBar'
+import AdminAccount from '../components/AdminAccount'
 
 function MenuItem({ to, onClick, icon: Icon, label, hint }) {
   const content = (
@@ -52,7 +53,7 @@ export default function Settings() {
     async function load() {
       const [{ data: p }, { data: photo }, { data: matches }, { data: likes }] = await Promise.all([
         supabase.from('profiles')
-          .select('full_name, dob, area, city, is_premium, verification_status')
+          .select('full_name, dob, area, city, is_premium, verification_status, is_admin')
           .eq('id', user.id).single(),
         supabase.from('photos').select('path').eq('user_id', user.id).order('position').limit(1).maybeSingle(),
         supabase.rpc('get_my_matches'),
@@ -100,8 +101,21 @@ export default function Settings() {
     }
   }
 
-  const verified = profile?.verification_status === 'verified'
-  const place = [profile?.area, profile?.city].filter(Boolean).join(', ')
+  // Wait for the profile, so the dater page doesn't flash before the admin page
+  if (!profile) {
+    return (
+      <div className="min-h-screen">
+        <NavBar />
+        <p className="mt-10 text-center text-rose-800/60">Loading…</p>
+      </div>
+    )
+  }
+
+  // Admins are moderators: they get a simple account page, not the dating profile
+  if (profile.is_admin) return <AdminAccount name={profile.full_name} />
+
+  const verified = profile.verification_status === 'verified'
+  const place = [profile.area, profile.city].filter(Boolean).join(', ')
 
   return (
     <div className="min-h-screen">
@@ -121,7 +135,7 @@ export default function Settings() {
               </Link>
             </div>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight">
-              {profile?.full_name}{profile?.dob ? `, ${getAge(profile.dob)}` : ''}
+              {profile.full_name}{profile.dob ? `, ${getAge(profile.dob)}` : ''}
             </h1>
             {place && <p className="mt-1 flex items-center gap-1 text-rose-800/70"><MapPin size={15} /> {place}</p>}
             <p className="mt-1 text-sm text-rose-800/60">{user.email}</p>
@@ -132,10 +146,10 @@ export default function Settings() {
                 </span>
               ) : (
                 <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800">
-                  {profile?.verification_status === 'rejected' ? 'Verification rejected' : 'Verification under review'}
+                  {profile.verification_status === 'rejected' ? 'Verification rejected' : 'Verification under review'}
                 </span>
               )}
-              {profile?.is_premium && (
+              {profile.is_premium && (
                 <span className="flex items-center gap-1 rounded-full bg-marigold-300 px-3 py-1 text-sm font-semibold text-rose-900">
                   <Crown size={16} /> Premium
                 </span>
@@ -155,7 +169,7 @@ export default function Settings() {
         </section>
 
         {/* Premium */}
-        {profile && (profile.is_premium ? (
+        {profile.is_premium ? (
           <section className="flex items-center gap-4 rounded-[1.75rem] bg-marigold-300 p-6 text-rose-900">
             <Crown size={32} className="flex-shrink-0" />
             <div>
@@ -172,14 +186,14 @@ export default function Settings() {
             </div>
             <ChevronRight size={22} />
           </Link>
-        ))}
+        )}
 
         {/* Menu */}
         <section>
           <h2 className="mb-2 px-1 text-sm font-bold text-rose-800/60">Account</h2>
           <div className="card divide-y divide-rose-100 overflow-hidden">
             <MenuItem to="/onboarding" icon={Pencil} label="Edit profile" hint="Photos, prompts, preferences and answers" />
-            <MenuItem to="/premium" icon={Crown} label="Vibely Premium" hint={profile?.is_premium ? 'Active' : 'Plans from ₹249'} />
+            <MenuItem to="/premium" icon={Crown} label="Vibely Premium" hint={profile.is_premium ? 'Active' : 'Plans from ₹249'} />
             <MenuItem onClick={logout} icon={LogOut} label="Log out" />
           </div>
         </section>
