@@ -27,7 +27,7 @@ export default function Admin() {
 
     // 1. Users waiting for selfie verification
     const { data: profs } = await supabase.from('profiles')
-      .select('id, full_name, dob, city, selfie_path, created_at')
+            .select('id, full_name, dob, city, selfie_path, selfie_pose, created_at')
       .eq('verification_status', 'unverified')
       .eq('onboarding_complete', true)
       .not('selfie_path', 'is', null)
@@ -109,7 +109,11 @@ export default function Admin() {
             {pending.map((p) => (
               <div key={p.id} className="rounded-xl bg-white p-4 shadow-sm">
                 <p className="font-semibold text-gray-800">{p.full_name}, {getAge(p.dob)} · {p.city}</p>
-                <p className="text-xs text-gray-500">Check: same person in selfie and photos, and a ✌️ gesture in the selfie</p>
+                                <p className="text-xs text-gray-500">Check: same person in selfie and photos, doing the requested pose</p>
+                <p className="mt-2 inline-block rounded-lg bg-amber-100 px-3 py-1.5 text-sm text-gray-800">
+                  <span className="font-semibold">Requested pose:</span>{' '}
+                  {p.selfie_pose ?? 'None (selfie taken before poses were added)'}
+                </p>
                 <div className="mt-3 flex gap-3 overflow-x-auto">
                   <div className="flex-shrink-0">
                     <p className="mb-1 text-xs font-semibold text-rose-600">SELFIE</p>
