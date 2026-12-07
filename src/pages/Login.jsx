@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
+import AuthLayout from '../components/AuthLayout'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -14,59 +15,50 @@ export default function Login() {
     setError('')
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
 
     if (error) {
       setLoading(false)
-      // Email not verified yet -> send them to the verify screen
       if (error.message.toLowerCase().includes('not confirmed')) {
-        await supabase.auth.resend({ type: 'signup', email })
-        return navigate('/signup', { state: { email, verify: true } })
+        await supabase.auth.resend({ type: 'signup', email: email.trim() })
+        return navigate('/signup', { state: { email: email.trim(), verify: true } })
       }
       return setError(error.message)
     }
 
-    // Logged in: new users go to onboarding, others go to daily picks
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('onboarding_complete')
-      .eq('id', data.user.id)
-      .single()
+    const { data: profile } = await supabase.from('profiles')
+      .select('onboarding_complete, is_admin').eq('id', data.user.id).single()
 
     setLoading(false)
+    if (profile?.is_admin) return navigate('/admin')
     navigate(profile?.onboarding_complete ? '/picks' : '/onboarding')
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-rose-50 px-4">
-      <form onSubmit={handleLogin} className="w-full max-w-sm rounded-2xl bg-white p-8 shadow space-y-4">
-        <h1 className="text-3xl font-bold text-rose-600 text-center">Vibely</h1>
-        <h2 className="text-lg font-semibold text-gray-800">Welcome back</h2>
+    <AuthLayout title="Welcome back" subtitle="Log in to see today’s picks.">
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div>
+          <label htmlFor="email" className="label">Email</label>
+          <input id="email" type="email" required autoComplete="email" className="field"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between">
+            <label htmlFor="password" className="label">Password</label>
+            <Link to="/forgot-password" className="text-sm font-semibold text-rose-600">Forgot password?</Link>
+          </div>
+          <input id="password" type="password" required autoComplete="current-password" className="field"
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
 
-        <input
-          type="email" required placeholder="Email"
-          value={email} onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg border px-4 py-2 focus:outline-rose-500"
-        />
-        <input
-          type="password" required placeholder="Password"
-          value={password} onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-lg border px-4 py-2 focus:outline-rose-500"
-        />
-                <p className="text-right text-sm">
-          <Link to="/forgot-password" className="text-rose-600">Forgot password?</Link>
-        </p>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-        <button disabled={loading}
-          className="w-full rounded-full bg-rose-600 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
-          {loading ? 'Logging in...' : 'Log in'}
-        </button>
+        <button disabled={loading} className="btn-primary w-full">{loading ? 'Logging in…' : 'Log in'}</button>
 
-        <p className="text-center text-sm text-gray-600">
-          New here? <Link to="/signup" className="text-rose-600 font-semibold">Create an account</Link>
+        <p className="text-center text-rose-800/70">
+          New to Vibely? <Link to="/signup" className="font-semibold text-rose-600">Create your profile</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

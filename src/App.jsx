@@ -18,7 +18,7 @@ import Settings from './pages/Settings'
 import AccountStatus from './pages/AccountStatus'
 import Verify from './pages/Verify'
 import Admin from './pages/Admin'
-
+import Meetups from './pages/Meetups'
 const protect = (page) => <ProtectedRoute>{page}</ProtectedRoute>
 
 export default function App() {
@@ -45,7 +45,7 @@ export default function App() {
           <Route path="/verify" element={protect(<Verify />)} />
           <Route path="/account-status" element={protect(<AccountStatus />)} />
           <Route path="/admin" element={protect(<Admin />)} />
-
+          <Route path="/meetups" element={protect(<Meetups />)} />
           {/* Anything else */}
           <Route path="*" element={<NotFound />} />
         </Routes>

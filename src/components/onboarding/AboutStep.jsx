@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Check, Compass, Gem, HeartHandshake, MapPin } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { INTENTS, INTERESTS, MIN_INTERESTS, MAX_INTERESTS } from '../../lib/constants'
 import StepButtons from './StepButtons'
+import { Chip, ErrorText, StepHeader } from './ui'
+
+const INTENT_ICONS = { serious: HeartHandshake, open: Compass, marriage: Gem, new_in_city: MapPin }
 
 export default function AboutStep({ userId, onNext, onBack }) {
   const [intent, setIntent] = useState('')
@@ -28,58 +32,67 @@ export default function AboutStep({ userId, onNext, onBack }) {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!intent) return setError('Please choose what you are looking for.')
-    if (interests.length < MIN_INTERESTS) return setError(`Please pick at least ${MIN_INTERESTS} interests.`)
-
+    if (!intent) return setError('Choose what you’re looking for.')
+    if (interests.length < MIN_INTERESTS) return setError(`Pick at least ${MIN_INTERESTS} interests.`)
     setLoading(true)
-    const { error } = await supabase.from('profiles')
-      .update({ intent, bio: bio.trim(), interests })
-      .eq('id', userId)
+    const { error } = await supabase.from('profiles').update({ intent, bio: bio.trim(), interests }).eq('id', userId)
     setLoading(false)
-
     if (error) return setError(error.message)
     onNext()
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <h2 className="text-xl font-semibold text-gray-800">What are you looking for?</h2>
+    <form onSubmit={handleSubmit} className="space-y-8">
+      <StepHeader title="What are you looking for?" subtitle="Everyone sees this, so there are no mixed signals." />
 
-      <div className="space-y-2">
-        {INTENTS.map((i) => (
-          <button type="button" key={i.value} onClick={() => setIntent(i.value)}
-            className={`w-full rounded-xl border p-3 text-left ${intent === i.value
-              ? 'border-rose-600 bg-rose-50' : 'border-gray-200'}`}>
-            <p className="font-semibold text-gray-800">{i.label}</p>
-            <p className="text-sm text-gray-500">{i.desc}</p>
-          </button>
-        ))}
-      </div>
-
-      <div>
-        <label className="text-sm font-medium text-gray-700">Short bio (optional)</label>
-        <textarea rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)}
-          placeholder="A few lines about you..."
-          className="w-full rounded-lg border px-4 py-2 focus:outline-rose-500" />
-        <p className="text-right text-xs text-gray-400">{bio.length}/500</p>
-      </div>
-
-      <div>
-        <label className="text-sm font-medium text-gray-700">
-          Interests ({interests.length}/{MAX_INTERESTS}, pick at least {MIN_INTERESTS})
-        </label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {INTERESTS.map((item) => (
-            <button type="button" key={item} onClick={() => toggleInterest(item)}
-              className={`rounded-full border px-3 py-1 text-sm ${interests.includes(item)
-                ? 'border-rose-600 bg-rose-600 text-white' : 'border-gray-300 text-gray-700'}`}>
-              {item}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {INTENTS.map((i) => {
+          const Icon = INTENT_ICONS[i.value]
+          const selected = intent === i.value
+          return (
+            <button type="button" key={i.value} onClick={() => setIntent(i.value)} aria-pressed={selected}
+              className={`relative flex gap-3 rounded-2xl border-2 p-4 text-left ${
+                selected ? 'border-rose-600 bg-rose-50' : 'border-rose-100 bg-white hover:border-rose-300'}`}>
+              <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
+                selected ? 'bg-rose-600 text-white' : 'bg-rose-100 text-rose-700'}`}>
+                <Icon size={20} />
+              </span>
+              <span>
+                <span className="block font-bold">{i.label}</span>
+                <span className="block text-sm text-rose-800/70">{i.desc}</span>
+              </span>
+              {selected && <Check size={18} className="absolute right-3 top-3 text-rose-600" />}
             </button>
+          )
+        })}
+      </div>
+
+      <div>
+        <label htmlFor="bio" className="label">A few lines about you <span className="font-normal text-rose-800/60">(optional)</span></label>
+        <textarea id="bio" rows={3} maxLength={500} className="field"
+          placeholder="What does a good week look like for you?"
+          value={bio} onChange={(e) => setBio(e.target.value)} />
+        <p className="mt-1 text-right text-xs text-rose-800/50">{bio.length}/500</p>
+      </div>
+
+      <fieldset>
+        <div className="flex items-baseline justify-between">
+          <legend className="label">Your interests</legend>
+          <span className={`text-sm font-semibold ${interests.length >= MIN_INTERESTS ? 'text-rose-600' : 'text-rose-800/60'}`}>
+            {interests.length} of {MAX_INTERESTS}
+          </span>
+        </div>
+        <p className="mb-3 text-sm text-rose-800/60">Pick {MIN_INTERESTS} to {MAX_INTERESTS}. Shared interests raise your vibe score.</p>
+        <div className="flex flex-wrap gap-2">
+          {INTERESTS.map((item) => (
+            <Chip key={item} small selected={interests.includes(item)} onClick={() => toggleInterest(item)}>
+              {item}
+            </Chip>
           ))}
         </div>
-      </div>
+      </fieldset>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <ErrorText>{error}</ErrorText>
       <StepButtons onBack={onBack} loading={loading} />
     </form>
   )

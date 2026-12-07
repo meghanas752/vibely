@@ -15,3 +15,14 @@ export function maxDobFor18() {
   d.setFullYear(d.getFullYear() - 18)
   return d.toISOString().split('T')[0]
 }
+
+// "5m", "3h", "2d": short time since a message
+export function timeAgo(iso) {
+  if (!iso) return ''
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
+  if (mins < 1) return 'now'
+  if (mins < 60) return `${mins}m`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h`
+  return `${Math.floor(hrs / 24)}d`
+}

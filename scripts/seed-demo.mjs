@@ -167,7 +167,7 @@ async function like(fromId, toId) {
 }
 
 async function main() {
-  console.log('🌱 Seeding Vibely demo data...\n')
+  console.log('🌱 Seeding Vibely demo data (this takes a few minutes)...\n')
 
   const { data: questions, error: qError } = await admin.from('questions').select('id, options').order('id')
   if (qError) throw qError
@@ -190,48 +190,53 @@ async function main() {
     age: 27, city: 'Other', intent: 'open', isAdmin: true, exactBase: true,
   }, questions)
 
-  // --- 24 demo profiles ---
-  const WOMEN = ['Ananya', 'Diya', 'Ishita', 'Kavya', 'Meera', 'Nisha',
-    'Pooja', 'Riya', 'Sneha', 'Tanvi', 'Aditi', 'Shreya']
-  const MEN = ['Aarav', 'Rohan', 'Karthik', 'Vikram', 'Aditya', 'Nikhil',
-    'Siddharth', 'Rahul', 'Varun', 'Kabir', 'Pranav', 'Harsh']
+  // --- 80 demo profiles (40 women, 40 men) ---
+  const WOMEN = ['Ananya', 'Diya', 'Ishita', 'Kavya', 'Meera', 'Nisha', 'Pooja', 'Riya', 'Sneha', 'Tanvi',
+    'Aditi', 'Shreya', 'Aarohi', 'Bhavana', 'Chaitra', 'Deepika', 'Esha', 'Gayatri', 'Harini', 'Ira',
+    'Janvi', 'Kriti', 'Lavanya', 'Mahi', 'Nandini', 'Ojasvi', 'Pallavi', 'Radhika', 'Sanjana', 'Tara',
+    'Urvi', 'Vaishnavi', 'Yamini', 'Zoya', 'Anjali', 'Bhoomi', 'Divya', 'Keerthi', 'Madhuri', 'Shruti']
+  const MEN = ['Aarav', 'Rohan', 'Karthik', 'Vikram', 'Aditya', 'Nikhil', 'Siddharth', 'Rahul', 'Varun', 'Kabir',
+    'Pranav', 'Harsh', 'Arnav', 'Dhruv', 'Ishaan', 'Krish', 'Manav', 'Neel', 'Om', 'Parth',
+    'Raghav', 'Sameer', 'Tejas', 'Uday', 'Vihaan', 'Yash', 'Abhishek', 'Bharat', 'Chirag', 'Darshan',
+    'Gaurav', 'Hemant', 'Jay', 'Kunal', 'Lakshya', 'Mihir', 'Naveen', 'Prateek', 'Rishi', 'Shaurya']
 
   const fans = { women: [], men: [] }
-  for (const [i, name] of WOMEN.entries()) {
-    const isFan = i < 3
-    const id = await createPerson({
-      email: `${name.toLowerCase()}@vibely.test`, name, gender: 'woman', interestedIn: ['man'],
-      age: 22 + (i % 7),
-      ...(isFan && { exactBase: true, intent: 'serious', interests: [...pickMany(EVALUATOR_INTERESTS, 2), pick(INTERESTS)] }),
-    }, questions)
-    if (id && isFan) fans.women.push(id)
-  }
-  for (const [i, name] of MEN.entries()) {
-    const isFan = i < 3
-    const id = await createPerson({
-      email: `${name.toLowerCase()}@vibely.test`, name, gender: 'man', interestedIn: ['woman'],
-      age: 23 + (i % 7),
-      ...(isFan && { exactBase: true, intent: 'serious', interests: [...pickMany(EVALUATOR_INTERESTS, 2), pick(INTERESTS)] }),
-    }, questions)
-    if (id && isFan) fans.men.push(id)
+  const allDemoIds = []
+
+  for (const [gender, names, interestedIn, fanList] of [
+    ['woman', WOMEN, ['man'], fans.women],
+    ['man', MEN, ['woman'], fans.men],
+  ]) {
+    for (const [i, name] of names.entries()) {
+      const isFan = i < 3
+      const id = await createPerson({
+        email: `${name.toLowerCase()}@vibely.test`, name, gender, interestedIn,
+        age: 22 + (i % 8),
+        ...(isFan && { exactBase: true, intent: 'serious', interests: [...pickMany(EVALUATOR_INTERESTS, 2), pick(INTERESTS)] }),
+      }, questions)
+      if (id) {
+        allDemoIds.push(id)
+        if (isFan) fanList.push(id)
+      }
+    }
   }
 
-  // --- One user waiting for selfie verification (for the admin dashboard) ---
+  // --- One user waiting for selfie verification ---
   await createPerson({
     email: 'neha@vibely.test', name: 'Neha', gender: 'woman', interestedIn: ['man'],
     age: 25, verified: false,
   }, questions)
 
   if (her && him) {
-    // --- Fans already liked the evaluators → liking them back = instant match ---
     for (const id of fans.men) await like(id, her)
     for (const id of fans.women) await like(id, him)
 
-    // --- Aisha & Dev: matched, with a conversation (photos unlocked) ---
+    // Aisha & Dev: matched, chatting, and Dev has suggested a date
     await like(her, him)
-    await like(him, her)   // the step 5 trigger creates the match
+    await like(him, her)
     const [a, b] = [her, him].sort()
     const { data: match } = await admin.from('matches').select('id').eq('user_a', a).eq('user_b', b).single()
+
     const chat = [
       [her, 'Hi Dev! Saw your trekking prompt. How early is a Nandi Hills sunrise trek? 😄'],
       [him, 'Haha, 4:30 AM alarm! Totally worth it though. Do you trek?'],
@@ -240,10 +245,22 @@ async function main() {
     for (const [sender, content] of chat) {
       await admin.from('messages').insert({ match_id: match.id, sender_id: sender, content })
     }
-    console.log('\n  💬 Aisha & Dev matched with a conversation')
+
+    const when = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+    when.setUTCHours(12, 30, 0, 0)                       // 6:00 PM in India
+    await admin.from('date_plans').insert({
+      match_id: match.id, proposed_by: him, place: 'Third Wave Coffee', area: 'Koramangala', plan_time: when.toISOString(),
+    })
+    const whenText = when.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+    })
+    await admin.from('messages').insert({
+      match_id: match.id, sender_id: him, content: `📅 Date idea: Third Wave Coffee, Koramangala on ${whenText}`,
+    })
+    console.log('\n  💬 Aisha & Dev matched, chatting, with a date suggestion waiting')
   }
 
-  // --- One report for the admin to review ---
+  // --- Sample report for the admin ---
   const { data: reported } = await admin.from('profiles').select('id').eq('full_name', 'Harsh').single()
   const { data: reporter } = await admin.from('profiles').select('id').eq('full_name', 'Tanvi').single()
   if (reported && reporter) {
@@ -254,9 +271,15 @@ async function main() {
     console.log('  🚩 Sample report created')
   }
 
-  // Fresh picks for everyone
-  await admin.from('daily_picks').delete().neq('score', -1)
+  // --- Demo RSVPs so meetups show who's going ---
+  const { data: events } = await admin.from('events').select('id').gte('starts_at', new Date().toISOString())
+  for (const ev of events ?? []) {
+    const goers = pickMany(allDemoIds, 4 + Math.floor(Math.random() * 6))
+    for (const uid of goers) await admin.from('event_rsvps').insert({ event_id: ev.id, user_id: uid })
+  }
+  console.log(`  🎉 RSVPs added to ${events?.length ?? 0} meetups`)
 
+  await admin.from('daily_picks').delete().neq('score', -1)
   console.log(`\n🎉 Done! All demo accounts use the password: ${PASSWORD}`)
 }
 

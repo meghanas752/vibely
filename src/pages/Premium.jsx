@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Check, Crown, Heart, Lock, Shield, Sparkles } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import NavBar from '../components/NavBar'
 
 const PLANS = [
-  { id: 'monthly', name: 'Monthly', price: 249, per: '/month', note: '' },
-  { id: 'quarterly', name: '3 months', price: 599, per: ' total', note: 'Save 20% · ₹200/month' },
+  { id: 'monthly', name: 'Monthly', price: 249, per: 'per month', note: null },
+  { id: 'quarterly', name: '3 months', price: 599, per: '₹200 per month', note: 'Best value: save 20%' },
 ]
 
 const PREMIUM_BENEFITS = [
-  '10 curated picks every day (instead of 5)',
-  'See everyone who already liked you, and like them back instantly',
+  { icon: Sparkles, title: '10 picks every day', text: 'Twice as many curated profiles, every morning.' },
+  { icon: Heart, title: 'See who likes you', text: 'Everyone who already liked you, ready to match instantly.' },
 ]
 
 const ALWAYS_FREE = [
-  'Verification and the Verified badge',
+  'Selfie verification and the Verified badge',
   'Chat, conversation starters and read receipts',
-  'Report, block and safety tools',
-  'Your compatibility score and "Why you vibe"',
+  'Report, block and every safety tool',
+  'Your vibe score and “Why you vibe”',
 ]
 
-// Load Razorpay's checkout script only when the user is about to pay
 function loadRazorpay() {
   return new Promise((resolve) => {
     if (window.Razorpay) return resolve(true)
@@ -33,7 +33,6 @@ function loadRazorpay() {
   })
 }
 
-// Call an Edge Function and show its real error message if it fails
 async function callFunction(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body })
   if (error) {
@@ -62,12 +61,8 @@ export default function Premium() {
     setPaying(true)
     setError('')
     try {
-      if (!(await loadRazorpay())) throw new Error('Could not load the payment window. Check your internet.')
-
-      // 1. Server creates the order and decides the price
+      if (!(await loadRazorpay())) throw new Error('The payment window couldn’t load. Check your connection and try again.')
       const order = await callFunction('create-order', { plan })
-
-      // 2. Open Razorpay Checkout
       const rzp = new window.Razorpay({
         key: order.keyId,
         amount: order.amount,
@@ -76,9 +71,7 @@ export default function Premium() {
         name: 'Vibely',
         description: `Premium, ${selected.name}`,
         prefill: { email: user.email },
-        theme: { color: '#e11d48' },
-
-        // 3. Payment succeeded → server verifies it → Premium activated
+        theme: { color: '#5b2a86' },
         handler: async (response) => {
           try {
             await callFunction('verify-payment', response)
@@ -90,14 +83,12 @@ export default function Premium() {
             setPaying(false)
           }
         },
-        modal: { ondismiss: () => setPaying(false) },   // user closed the popup
+        modal: { ondismiss: () => setPaying(false) },
       })
-
       rzp.on('payment.failed', (r) => {
-        setError(r.error?.description ?? 'Payment failed. Please try again.')
+        setError(r.error?.description ?? 'The payment didn’t go through. Try again or use another method.')
         setPaying(false)
       })
-
       rzp.open()
     } catch (err) {
       setError(err.message)
@@ -106,77 +97,115 @@ export default function Premium() {
   }
 
   return (
-    <div className="min-h-screen bg-rose-50">
+    <div className="min-h-screen">
       <NavBar />
-      <main className="mx-auto max-w-lg space-y-5 px-4 py-6">
-        <div className="rounded-2xl bg-gradient-to-br from-rose-600 to-pink-500 p-6 text-white shadow">
-          <p className="text-sm font-semibold uppercase tracking-wide opacity-80">Vibely Premium</p>
-          <h1 className="mt-1 text-2xl font-bold">More great people, less waiting</h1>
-          {isPremium && <p className="mt-3 rounded-lg bg-white/20 p-2 text-sm">✨ You're Premium. Enjoy!</p>}
-        </div>
+      <main className="mx-auto max-w-lg space-y-6 px-4 pb-10 pt-6 md:max-w-3xl">
 
-        <section className="rounded-2xl bg-white p-5 shadow">
-          <h2 className="font-semibold text-gray-800">Premium gives you</h2>
-          <ul className="mt-2 space-y-1 text-gray-700">
-            {PREMIUM_BENEFITS.map((b) => <li key={b}>⭐ {b}</li>)}
-          </ul>
-          <h2 className="mt-4 font-semibold text-gray-800">Always free for everyone</h2>
-          <ul className="mt-2 space-y-1 text-sm text-gray-600">
-            {ALWAYS_FREE.map((b) => <li key={b}>✓ {b}</li>)}
-          </ul>
-          <p className="mt-3 text-xs text-gray-500">
-            We never charge for safety or for talking to your matches. Premium only adds convenience.
+        {/* Hero */}
+        <section className="relative overflow-hidden rounded-[1.75rem] bg-rose-600 p-8 text-white md:p-10">
+          <Crown size={36} className="text-marigold-300" />
+          <h1 className="mt-4 max-w-md text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
+            {isPremium ? 'You’re Premium' : 'More great people, less waiting'}
+          </h1>
+          <p className="mt-3 max-w-md text-lg text-white/80">
+            {isPremium
+              ? 'Enjoy 10 picks a day and see everyone who likes you.'
+              : 'Premium adds convenience. Safety and talking to your matches are always free.'}
           </p>
+          {isPremium && (
+            <Link to="/likes" className="mt-6 inline-flex items-center gap-2 rounded-full bg-marigold-400 px-6 py-3 font-bold text-rose-900 hover:bg-marigold-300">
+              <Heart size={18} fill="currentColor" /> See who likes you
+            </Link>
+          )}
         </section>
 
-        {!isPremium && isPremium !== null && (
-          <section className="space-y-3">
-            {PLANS.map((p) => (
-              <button key={p.id} onClick={() => setPlan(p.id)}
-                className={`w-full rounded-2xl border-2 bg-white p-4 text-left shadow-sm ${
-                  plan === p.id ? 'border-rose-600' : 'border-transparent'}`}>
-                <div className="flex items-baseline justify-between">
-                  <p className="font-semibold text-gray-800">{p.name}</p>
-                  <p className="text-xl font-bold text-gray-900">
-                    ₹{p.price}<span className="text-sm font-normal text-gray-500">{p.per}</span>
-                  </p>
-                </div>
-                {p.note && <p className="text-sm text-green-600">{p.note}</p>}
-              </button>
-            ))}
-            <p className="text-center text-xs text-gray-500">🎓 eLitmus test-takers get 30% off (launch offer)</p>
-            <button onClick={() => setCheckout(true)}
-              className="w-full rounded-full bg-rose-600 py-3 font-semibold text-white hover:bg-rose-700">
-              Continue to payment
+        {/* Benefits */}
+        <section className="grid gap-4 md:grid-cols-2">
+          {PREMIUM_BENEFITS.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="card flex gap-4 p-6">
+              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-marigold-300 text-rose-900">
+                <Icon size={22} />
+              </span>
+              <div>
+                <h2 className="text-lg font-bold">{title}</h2>
+                <p className="text-rose-800/70">{text}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Plans */}
+        {isPremium === false && (
+          <section className="card p-6 md:p-8">
+            <h2 className="text-2xl font-extrabold tracking-tight">Choose your plan</h2>
+            <div className="mt-5 grid gap-3 md:grid-cols-2" role="radiogroup" aria-label="Plans">
+              {PLANS.map((p) => {
+                const active = plan === p.id
+                return (
+                  <button key={p.id} type="button" role="radio" aria-checked={active} onClick={() => setPlan(p.id)}
+                    className={`relative rounded-2xl border-2 p-5 text-left ${
+                      active ? 'border-rose-600 bg-rose-50' : 'border-rose-100 hover:border-rose-300'}`}>
+                    {p.note && (
+                      <span className="absolute -top-3 left-4 rounded-full bg-marigold-400 px-3 py-0.5 text-xs font-bold text-rose-900">
+                        {p.note}
+                      </span>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-bold">{p.name}</span>
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                        active ? 'border-rose-600 bg-rose-600 text-white' : 'border-rose-200'}`}>
+                        {active && <Check size={14} strokeWidth={3} />}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-4xl font-extrabold tracking-tight">₹{p.price}</p>
+                    <p className="text-sm text-rose-800/60">{p.per}</p>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-4 text-sm text-rose-800/60">🎓 eLitmus test-takers get 30% off at launch.</p>
+            <button onClick={() => setCheckout(true)} className="btn-primary mt-6 w-full py-4 text-lg">
+              Continue with {selected.name} for ₹{selected.price}
             </button>
           </section>
         )}
 
-        <p className="text-center text-sm">
-          <Link to="/likes" className="font-semibold text-rose-600">See who liked you →</Link>
-        </p>
+        {/* Always free */}
+        <section className="card p-6 md:p-8">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+            <Shield size={22} className="text-rose-600" /> Always free, for everyone
+          </h2>
+          <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            {ALWAYS_FREE.map((item) => (
+              <li key={item} className="flex gap-3">
+                <Check size={20} className="mt-0.5 flex-shrink-0 text-rose-600" /> <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm text-rose-800/60">We never charge for safety or for talking to your matches.</p>
+        </section>
       </main>
 
-      {/* Payment summary before opening Razorpay */}
+      {/* Checkout summary */}
       {checkout && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 px-4">
-          <div className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-6">
-            <p className="rounded-lg bg-amber-50 p-2 text-center text-xs font-semibold text-amber-800">
-              TEST MODE: use Razorpay test payment details. No real money is charged.
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-rose-900/60 sm:items-center sm:px-4">
+          <div className="w-full max-w-md space-y-4 rounded-t-[1.75rem] bg-white p-6 sm:rounded-[1.75rem] sm:p-8">
+            <p className="rounded-xl bg-amber-50 px-3 py-2 text-center text-sm font-semibold text-amber-900">
+              Test mode: choose Netbanking, any bank, then Success. No real money is charged.
             </p>
-            <h2 className="text-lg font-semibold text-gray-800">Vibely Premium, {selected.name}</h2>
-            <p className="text-3xl font-bold text-gray-900">₹{selected.price}</p>
-            <p className="text-sm text-gray-500">
-              Secure payment by Razorpay (UPI, cards, netbanking). Your payment is verified on our
-              server before Premium is activated.
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-xl font-bold">Vibely Premium, {selected.name}</h2>
+              <p className="text-3xl font-extrabold tracking-tight">₹{selected.price}</p>
+            </div>
+            <p className="flex gap-2 text-sm text-rose-800/70">
+              <Lock size={16} className="mt-0.5 flex-shrink-0" />
+              Secure payment by Razorpay (UPI, cards, netbanking). We confirm the payment on our server before Premium starts. Your card and UPI details never reach Vibely.
             </p>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <div className="flex gap-2">
-              <button onClick={() => setCheckout(false)} disabled={paying}
-                className="flex-1 rounded-full border py-2 text-gray-700">Cancel</button>
-              <button onClick={pay} disabled={paying}
-                className="flex-1 rounded-full bg-rose-600 py-2 font-semibold text-white disabled:opacity-50">
-                {paying ? 'Processing...' : 'Pay with Razorpay'}
+            {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            <div className="flex gap-3">
+              <button onClick={() => setCheckout(false)} disabled={paying} className="btn-secondary flex-1">Cancel</button>
+              <button onClick={pay} disabled={paying} className="btn-primary flex-1">
+                {paying ? 'Processing…' : `Pay ₹${selected.price}`}
               </button>
             </div>
           </div>

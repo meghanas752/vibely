@@ -8,8 +8,8 @@ import PhotosStep from '../components/onboarding/PhotosStep'
 import PromptsStep from '../components/onboarding/PromptsStep'
 import QuestionsStep from '../components/onboarding/QuestionsStep'
 import SelfieStep from '../components/onboarding/SelfieStep'
-
-const STEPS = ['Basics', 'About you', 'Photos', 'Prompts', 'Your values', 'Verify']
+import Logo from '../components/Logo'
+const STEPS = ['Basics', 'About you', 'Photos', 'Prompts', 'Values', 'Verify']
 
 export default function Onboarding() {
   const { user } = useAuth()
@@ -27,23 +27,29 @@ export default function Onboarding() {
   const props = { userId: user.id, onNext: next, onBack: back }
 
   return (
-    <div className="min-h-screen bg-rose-50 px-4 py-8">
-      <div className="mx-auto max-w-lg">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-rose-600">Vibely</h1>
-          <button onClick={logout} className="text-sm text-gray-500">Log out</button>
+    <div className="min-h-screen">
+      <header className="border-b border-rose-100 bg-white/85 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4">
+                    <Logo />
+          <button onClick={logout} className="text-sm font-semibold text-rose-800/60 hover:text-rose-700">Log out</button>
         </div>
+      </header>
 
-        {/* Progress bar */}
-        <p className="mt-4 text-sm text-gray-600">
-          Step {step + 1} of {STEPS.length}: <b>{STEPS[step]}</b>
-        </p>
-        <div className="mt-2 h-2 rounded-full bg-rose-100">
-          <div className="h-2 rounded-full bg-rose-600 transition-all"
-            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
-        </div>
+      <main className="mx-auto max-w-2xl px-5 py-8">
+        {/* Step tracker */}
+        <ol className="grid grid-cols-6 gap-2" aria-label="Setup progress">
+          {STEPS.map((name, i) => (
+            <li key={name} aria-current={i === step ? 'step' : undefined}>
+              <div className={`h-2 rounded-full ${i <= step ? 'bg-rose-600' : 'bg-rose-200'}`} />
+              <p className={`mt-2 hidden text-xs font-semibold sm:block ${i === step ? 'text-rose-700' : 'text-rose-800/40'}`}>
+                {name}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm font-semibold text-rose-800/60 sm:hidden">Step {step + 1} of 6: {STEPS[step]}</p>
 
-        <div className="mt-6 rounded-2xl bg-white p-6 shadow">
+        <div className="card mt-8 p-6 md:p-10">
           {step === 0 && <BasicsStep {...props} onBack={null} />}
           {step === 1 && <AboutStep {...props} />}
           {step === 2 && <PhotosStep {...props} />}
@@ -51,7 +57,7 @@ export default function Onboarding() {
           {step === 4 && <QuestionsStep {...props} />}
           {step === 5 && <SelfieStep {...props} onDone={() => navigate('/picks')} />}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
+import AuthLayout from '../components/AuthLayout'
 
 export default function ForgotPassword() {
   const navigate = useNavigate()
@@ -24,55 +25,47 @@ export default function ForgotPassword() {
   async function resetPassword(e) {
     e.preventDefault()
     setError('')
-    if (password.length < 8) return setError('Password must be at least 8 characters.')
+    if (password.length < 8) return setError('Use at least 8 characters for your new password.')
     setLoading(true)
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: email.trim(), token: code.trim(), type: 'recovery',
-    })
+    const { error: verifyError } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' })
     if (verifyError) { setLoading(false); return setError(verifyError.message) }
-
     const { error: updateError } = await supabase.auth.updateUser({ password })
     setLoading(false)
     if (updateError) return setError(updateError.message)
     navigate('/picks')
   }
 
-  const input = 'w-full rounded-lg border px-4 py-2 focus:outline-rose-500'
-  const button = 'w-full rounded-full bg-rose-600 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-50'
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-rose-50 px-4">
-      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow">
-        <h1 className="text-center text-3xl font-bold text-rose-600">Vibely</h1>
-
-        {stage === 'email' ? (
-          <form onSubmit={sendCode} className="space-y-4">
-            <h2 className="text-lg font-semibold text-gray-800">Forgot your password?</h2>
-            <p className="text-sm text-gray-600">Enter your email and we'll send you a reset code.</p>
-            <input type="email" required placeholder="Email" value={email}
-              onChange={(e) => setEmail(e.target.value)} className={input} />
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={loading} className={button}>{loading ? 'Sending...' : 'Send code'}</button>
-          </form>
-        ) : (
-          <form onSubmit={resetPassword} className="space-y-4">
-            <h2 className="text-lg font-semibold text-gray-800">Set a new password</h2>
-            <p className="text-sm text-gray-600">
-              If an account exists for {email}, we've sent a code. Check your inbox and spam folder.
-            </p>
-            <input inputMode="numeric" required placeholder="Reset code" value={code}
-              onChange={(e) => setCode(e.target.value)} className={`${input} text-center tracking-widest`} />
-            <input type="password" required placeholder="New password (min 8 characters)" value={password}
-              onChange={(e) => setPassword(e.target.value)} className={input} />
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={loading} className={button}>{loading ? 'Saving...' : 'Reset password'}</button>
-          </form>
-        )}
-
-        <p className="text-center text-sm">
-          <Link to="/login" className="text-rose-600">Back to log in</Link>
-        </p>
-      </div>
-    </div>
+  return stage === 'email' ? (
+    <AuthLayout title="Reset your password" subtitle="Enter your email and we’ll send you a reset code.">
+      <form onSubmit={sendCode} className="space-y-5">
+        <div>
+          <label htmlFor="email" className="label">Email</label>
+          <input id="email" type="email" required autoComplete="email" className="field"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+        <button disabled={loading} className="btn-primary w-full">{loading ? 'Sending…' : 'Send reset code'}</button>
+        <p className="text-center"><Link to="/login" className="font-semibold text-rose-600">Back to log in</Link></p>
+      </form>
+    </AuthLayout>
+  ) : (
+    <AuthLayout title="Choose a new password" subtitle={`If ${email} has an account, a code is on its way. Check your spam folder too.`}>
+      <form onSubmit={resetPassword} className="space-y-5">
+        <div>
+          <label htmlFor="code" className="label">Reset code</label>
+          <input id="code" inputMode="numeric" autoComplete="one-time-code" required
+            className="field text-center text-2xl font-bold tracking-[0.4em]"
+            value={code} onChange={(e) => setCode(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="password" className="label">New password</label>
+          <input id="password" type="password" required autoComplete="new-password" className="field"
+            placeholder="At least 8 characters"
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+        <button disabled={loading} className="btn-primary w-full">{loading ? 'Saving…' : 'Save new password'}</button>
+      </form>
+    </AuthLayout>
   )
 }

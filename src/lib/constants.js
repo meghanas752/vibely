@@ -49,3 +49,19 @@ export const REPORT_REASONS = [
   { value: 'underage', label: 'Seems to be under 18' },
   { value: 'other', label: 'Something else' },
 ]
+
+// Public, first-date-friendly spots in Bengaluru, tagged by interest
+export const DATE_SPOTS = [
+  { name: 'Third Wave Coffee', area: 'Koramangala', tags: ['Coffee', 'Startups'] },
+  { name: 'Cubbon Park morning walk', area: 'Cubbon Park', tags: ['Fitness', 'Photography', 'Yoga'] },
+  { name: 'Lalbagh Botanical Garden', area: 'Jayanagar', tags: ['Photography', 'Travel', 'Art'] },
+  { name: 'Blossom Book House', area: 'Church Street', tags: ['Reading'] },
+  { name: 'A board-game café', area: 'Indiranagar', tags: ['Board games', 'Gaming'] },
+  { name: 'VV Puram Food Street', area: 'Basavanagudi', tags: ['Foodie', 'Cooking'] },
+  { name: 'Museum of Art & Photography (MAP)', area: 'Kasturba Road', tags: ['Art', 'Photography'] },
+  { name: 'Ranga Shankara (a play)', area: 'JP Nagar', tags: ['Art', 'Movies', 'Dancing'] },
+  { name: 'Sankey Tank evening walk', area: 'Malleshwaram', tags: ['Fitness', 'Pets'] },
+  { name: 'Airlines Hotel (dosa and coffee)', area: 'Lavelle Road', tags: ['Foodie', 'Coffee'] },
+  { name: 'A movie at a nearby mall', area: 'Any mall', tags: ['Movies'] },
+  { name: 'Live music café', area: 'Church Street', tags: ['Music', 'Dancing'] },
+]

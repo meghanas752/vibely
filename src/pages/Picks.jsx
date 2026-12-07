@@ -1,16 +1,71 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { BadgeCheck, Check, Clock, Flag, Heart, Lock, MapPin, Moon, Sparkles, X } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { INTENTS } from '../lib/constants'
 import { getAge } from '../lib/utils'
-import ReportModal from '../components/ReportModal'
 import NavBar from '../components/NavBar'
+import ReportModal from '../components/ReportModal'
 
 const intentLabel = (value) => INTENTS.find((i) => i.value === value)?.label ?? ''
 
+// Circular marigold gauge for the compatibility score
+function VibeRing({ score }) {
+  const r = 26
+  const circumference = 2 * Math.PI * r
+  return (
+    <div className="relative h-16 w-16" role="img" aria-label={`${score}% vibe match`}>
+      <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="rgba(43,24,56,0.6)" stroke="rgba(255,255,255,0.25)" strokeWidth="6" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-marigold-400)" strokeWidth="6"
+          strokeLinecap="round" strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - score / 100)} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none text-white">
+        <span className="text-lg font-extrabold">{score}%</span>
+        <span className="text-[10px] font-semibold">vibe</span>
+      </div>
+    </div>
+  )
+}
+
+// Time until picks refresh (midnight UTC = 5:30 AM in India)
+function useNextPicksCountdown() {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+  const next = new Date(now)
+  next.setUTCHours(24, 0, 0, 0)
+  const mins = Math.max(0, Math.round((next.getTime() - now) / 60000))
+  return `${Math.floor(mins / 60)}h ${mins % 60}m`
+}
+
+function greeting() {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function PickSkeleton() {
+  return (
+    <div className="grid gap-8 motion-safe:animate-pulse lg:grid-cols-2">
+      <div className="h-96 rounded-[1.75rem] bg-white" />
+      <div className="space-y-4">
+        <div className="h-32 rounded-[1.75rem] bg-white" />
+        <div className="h-24 rounded-[1.75rem] bg-white" />
+        <div className="h-24 rounded-[1.75rem] bg-white" />
+      </div>
+    </div>
+  )
+}
+
 export default function Picks() {
   const { user } = useAuth()
+  const countdown = useNextPicksCountdown()
   const [me, setMe] = useState(null)
   const [picks, setPicks] = useState([])
   const [index, setIndex] = useState(0)
@@ -18,16 +73,15 @@ export default function Picks() {
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
   const [matchWith, setMatchWith] = useState(null)
-  const [error, setError] = useState('')
   const [reporting, setReporting] = useState(false)
+  const [error, setError] = useState('')
 
-  // 1. Load today's picks + their profile details
   const loadPicks = useCallback(async () => {
     setLoading(true)
     setError('')
 
     const { data: myProfile } = await supabase.from('profiles')
-      .select('interests, verification_status').eq('id', user.id).single()
+      .select('full_name, interests, verification_status').eq('id', user.id).single()
     setMe(myProfile)
 
     const { data: pickRows, error: rpcError } = await supabase.rpc('get_daily_picks')
@@ -35,8 +89,6 @@ export default function Picks() {
     if (!pickRows || pickRows.length === 0) { setPicks([]); setLoading(false); return }
 
     const ids = pickRows.map((p) => p.pick_user_id)
-
-    // Fetch profiles, prompts and photos for all picks at the same time
     const [{ data: profiles }, { data: prompts }, { data: photos }] = await Promise.all([
       supabase.from('profiles')
         .select('id, full_name, dob, city, area, bio, intent, interests, verification_status')
@@ -70,7 +122,6 @@ export default function Picks() {
   const current = picks[index]
   const currentId = current?.id
 
-  // 2. Load "Why you vibe" reasons for the profile on screen
   useEffect(() => {
     if (!currentId) return
     setReasons([])
@@ -78,21 +129,16 @@ export default function Picks() {
       .then(({ data }) => setReasons(data ?? []))
   }, [currentId])
 
-  // 3. Like or Pass
   async function act(action) {
     if (!current || acting) return
     setActing(true)
     setError('')
 
     const { error } = await supabase.from('actions').upsert({
-      from_user: user.id,
-      to_user: current.id,
-      action,
-      created_at: new Date().toISOString(),
+      from_user: user.id, to_user: current.id, action, created_at: new Date().toISOString(),
     })
     if (error) { setError(error.message); setActing(false); return }
 
-    // Did that like create a match? (the database trigger decides)
     if (action === 'like') {
       const [a, b] = [user.id, current.id].sort()
       const { data: match } = await supabase.from('matches')
@@ -105,144 +151,216 @@ export default function Picks() {
   }
 
   const sharedInterests = current?.interests?.filter((i) => me?.interests?.includes(i)) ?? []
+  const firstName = me?.full_name?.split(' ')[0]
 
-    return (
-    <div className="min-h-screen bg-rose-50">
+  return (
+    <div className="min-h-screen">
       <NavBar />
-      <main className="mx-auto max-w-lg px-4 py-6">
+      <main className="mx-auto max-w-lg px-4 pb-32 pt-6 lg:max-w-5xl lg:pb-10">
 
-        {me && me.verification_status === 'unverified' && (
-          <div className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-            ⏳ Your verification is under review. You can browse now, and you'll appear in
-            other people's picks once you're verified.
-          </div>
-        )}
-        {me && me.verification_status === 'rejected' && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
-            ❌ We couldn't verify your selfie. Please retake it with a clear face and a ✌️ pose.{' '}
-            <Link to="/verify" className="font-semibold underline">Retake selfie →</Link>
-          </div>
-        )}
-
-        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-
-        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-
-        {loading ? (
-          <p className="text-center text-gray-500">Finding people who match your vibe...</p>
-        ) : !current ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow">
-            <p className="text-4xl">🌙</p>
-            <h2 className="mt-2 text-xl font-semibold text-gray-800">That's all for today</h2>
-            <p className="mt-1 text-gray-600">
-              New picks arrive every morning. Quality over quantity 💗
+        {/* Greeting + countdown */}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">
+              {greeting()}{firstName ? `, ${firstName}` : ''}
+            </h1>
+            <p className="mt-1 text-rose-800/70">
+              {loading ? 'Finding people who match your vibe…'
+                : picks.length > 0 ? `${picks.length} picks chosen for you today` : 'Your picks for today'}
             </p>
-            <Link to="/matches" className="mt-4 inline-block text-rose-600 font-semibold">
-              Check your matches →
-            </Link>
           </div>
-        ) : (
-          <>
-            <p className="mb-2 text-sm text-gray-500">Today's pick {index + 1} of {picks.length}</p>
+          <p className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 shadow-sm">
+            <Clock size={15} /> New picks in {countdown}
+          </p>
+        </div>
 
-            <div className="overflow-hidden rounded-2xl bg-white shadow">
-              {/* Blurred preview photo */}
-              <div className="relative h-72 overflow-hidden bg-rose-100">
-                {current.previewUrl && (
-                  <img src={current.previewUrl} alt=""
-                    className="h-full w-full scale-110 object-cover blur-xl" />
-                )}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="rounded-full bg-black/40 px-4 py-1 text-sm text-white">
-                    🔒 Photos unlock after you both reply
+        {me?.verification_status === 'unverified' && (
+          <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            Your selfie is being reviewed. You can browse now, and you’ll appear in other people’s picks once you’re verified.
+          </div>
+        )}
+        {me?.verification_status === 'rejected' && (
+          <div className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
+            We couldn’t verify your selfie. Retake it with your face clearly visible and a ✌️.{' '}
+            <Link to="/verify" className="font-semibold underline">Retake selfie</Link>
+          </div>
+        )}
+        {error && <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+
+        {/* Up next: today's lineup */}
+        {!loading && picks.length > 0 && (
+          <div className="mt-6 flex gap-3 overflow-x-auto pb-1" aria-label={`Pick ${Math.min(index + 1, picks.length)} of ${picks.length}`}>
+            {picks.map((p, i) => (
+              <div key={p.id} className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-full bg-rose-200 ${
+                i === index ? 'ring-3 ring-rose-600 ring-offset-2 ring-offset-rose-50' : ''} ${i < index ? 'opacity-50' : ''}`}>
+                {p.previewUrl && <img src={p.previewUrl} alt="" className="h-full w-full scale-125 object-cover blur-sm" />}
+                {i < index && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-rose-900/40 text-white">
+                    <Check size={18} strokeWidth={3} />
                   </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-6">
+          {loading ? (
+            <PickSkeleton />
+          ) : !current ? (
+            <div className="card mx-auto max-w-lg p-10 text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                <Moon size={26} />
+              </span>
+              <h2 className="mt-4 text-2xl font-extrabold tracking-tight">That’s everyone for today</h2>
+              <p className="mt-2 text-rose-800/70">
+                Your next picks arrive in {countdown}. Meanwhile, say hi to your matches.
+              </p>
+              <Link to="/matches" className="btn-primary mt-6">Open matches</Link>
+            </div>
+          ) : (
+            <div key={current.id} className="pick-in grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+
+              {/* LEFT: photo, name, actions (stays in place on laptops) */}
+              <div className="lg:sticky lg:top-24">
+                <div className="relative h-96 overflow-hidden rounded-[1.75rem] bg-rose-200 shadow-lg shadow-rose-900/10 lg:h-[30rem]">
+                  {current.previewUrl && (
+                    <img src={current.previewUrl} alt="" className="h-full w-full scale-110 object-cover blur-2xl" />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-rose-900/90 via-rose-900/10 to-transparent" />
+
+                  <div className="absolute left-4 top-4"><VibeRing score={current.score} /></div>
+                  <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/85 px-3 py-1 text-xs font-medium text-rose-900">
+                    <Lock size={12} /> Unlocks when you both reply
+                  </span>
+
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                    <h2 className="flex items-center gap-2 text-4xl font-extrabold tracking-tight">
+                      {current.full_name}, {getAge(current.dob)}
+                      {current.verification_status === 'verified' && (
+                        <BadgeCheck size={28} className="text-marigold-300" aria-label="Verified" />
+                      )}
+                    </h2>
+                    <p className="mt-1 flex items-center gap-1 text-white/85">
+                      <MapPin size={15} /> {[current.area, current.city].filter(Boolean).join(', ')}
+                    </p>
+                    {current.intent && (
+                      <span className="mt-3 inline-block rounded-full bg-white/20 px-3 py-1 text-sm font-semibold backdrop-blur">
+                        {intentLabel(current.intent)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className="absolute right-3 top-3 rounded-full bg-white px-3 py-1 text-sm font-bold text-rose-600">
-                  {current.score}% vibe match
-                </span>
+
+                {/* Pass / Like: floating on phones, under the photo on laptops */}
+                <div className="fixed inset-x-0 bottom-24 z-10 flex items-end justify-center gap-8 md:bottom-8 lg:static lg:mt-6">
+                  <div className="flex flex-col items-center gap-1">
+                    <button onClick={() => act('pass')} disabled={acting} aria-label="Pass"
+                      className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-rose-200 bg-white text-rose-800 shadow-lg shadow-rose-900/10 hover:border-rose-300 disabled:opacity-50">
+                      <X size={28} />
+                    </button>
+                    <span className="hidden text-sm font-semibold text-rose-800/60 lg:block">Pass</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <button onClick={() => act('like')} disabled={acting} aria-label="Like"
+                      className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-600 text-white shadow-xl shadow-rose-600/30 hover:bg-rose-700 active:scale-95 disabled:opacity-50">
+                      <Heart size={34} fill="currentColor" />
+                    </button>
+                    <span className="hidden text-sm font-semibold text-rose-800/60 lg:block">Like</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-4 p-5">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    {current.full_name}, {getAge(current.dob)}{' '}
-                    {current.verification_status === 'verified' && (
-                      <span className="align-middle text-sm font-medium text-blue-600">✓ Verified</span>
-                    )}
-                  </h2>
-                  <p className="text-sm text-gray-500">
-                    {[current.area, current.city].filter(Boolean).join(', ')} · {intentLabel(current.intent)}
-                  </p>
-                </div>
-
-                {/* Why you vibe */}
+              {/* RIGHT: everything about them */}
+              <div className="space-y-5">
                 {(reasons.length > 0 || sharedInterests.length > 0) && (
-                  <div className="rounded-xl bg-rose-50 p-3">
-                    <p className="text-sm font-semibold text-rose-700">✨ Why you vibe</p>
-                    <ul className="mt-1 space-y-1 text-sm text-gray-700">
+                  <section className="card p-6">
+                    <h3 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-rose-700">
+                      <Sparkles size={20} /> Why you vibe
+                    </h3>
+                    <ul className="mt-4 space-y-3">
                       {reasons.map((r) => (
-                        <li key={r.question}>• {r.question} You both said <b>{r.shared_answer}</b></li>
+                        <li key={r.question} className="flex gap-3">
+                          <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-marigold-300 text-rose-900">
+                            <Check size={14} strokeWidth={3} />
+                          </span>
+                          <span>
+                            <span className="text-rose-800/70">{r.question}</span>{' '}
+                            You both said <b>{r.shared_answer}</b>.
+                          </span>
+                        </li>
                       ))}
                       {sharedInterests.length > 0 && (
-                        <li>• You both like <b>{sharedInterests.join(', ')}</b></li>
+                        <li className="flex gap-3">
+                          <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-marigold-300 text-rose-900">
+                            <Check size={14} strokeWidth={3} />
+                          </span>
+                          <span>You both enjoy <b>{sharedInterests.join(', ')}</b>.</span>
+                        </li>
                       )}
                     </ul>
-                  </div>
+                  </section>
                 )}
 
-                {current.bio && <p className="text-gray-700">{current.bio}</p>}
+                {current.bio && (
+                  <section className="card p-6">
+                    <h3 className="text-sm font-bold text-rose-800/60">About {current.full_name}</h3>
+                    <p className="mt-2 text-xl leading-relaxed">{current.bio}</p>
+                  </section>
+                )}
 
                 {current.prompts.map((p) => (
-                  <div key={p.question} className="rounded-xl border border-gray-100 p-3">
-                    <p className="text-sm font-semibold text-gray-500">{p.question}</p>
-                    <p className="mt-1 text-gray-800">{p.answer}</p>
-                  </div>
+                  <section key={p.question} className="card p-6">
+                    <h3 className="text-sm font-bold text-rose-800/60">{p.question}</h3>
+                    <p className="mt-2 text-2xl font-bold leading-snug tracking-tight">{p.answer}</p>
+                  </section>
                 ))}
 
-                <div className="flex flex-wrap gap-2">
-                  {current.interests?.map((i) => (
-                    <span key={i} className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">{i}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
+                {current.interests?.length > 0 && (
+                  <section className="card p-6">
+                    <h3 className="text-sm font-bold text-rose-800/60">Interests</h3>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {current.interests.map((i) => {
+                        const shared = sharedInterests.includes(i)
+                        return (
+                          <span key={i} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                            shared ? 'bg-marigold-300 text-rose-900' : 'bg-rose-50 text-rose-800'}`}>
+                            {i}{shared && ' (you too)'}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
 
-            {/* Like / Pass */}
-            <div className="mt-4 flex gap-3">
-              <button onClick={() => act('pass')} disabled={acting}
-                className="flex-1 rounded-full border border-gray-300 bg-white py-3 font-semibold text-gray-700 disabled:opacity-50">
-                ✕ Pass
-              </button>
-              <button onClick={() => act('like')} disabled={acting}
-                className="flex-1 rounded-full bg-rose-600 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
-                ♥ Like
-              </button>
+                <button onClick={() => setReporting(true)}
+                  className="mx-auto flex items-center gap-1 text-xs text-rose-800/50 hover:text-red-600">
+                  <Flag size={12} /> Report this profile
+                </button>
+              </div>
+
+              {reporting && (
+                <ReportModal targetId={current.id} targetName={current.full_name}
+                  onClose={() => setReporting(false)}
+                  onDone={() => { setReporting(false); setIndex((i) => i + 1) }} />
+              )}
             </div>
-                        <button onClick={() => setReporting(true)}
-              className="mt-3 w-full text-center text-xs text-gray-400 hover:text-red-600">
-              Report this profile
-            </button>
-            {reporting && (
-              <ReportModal targetId={current.id} targetName={current.full_name}
-                onClose={() => setReporting(false)}
-                onDone={() => { setReporting(false); setIndex((i) => i + 1) }} />
-            )}
-          </>
-        )}
+          )}
+        </div>
       </main>
 
-      {/* It's a match! popup */}
+      {/* It's a match */}
       {matchWith && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/50 px-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center">
-            <p className="text-5xl">🎉</p>
-            <h2 className="mt-2 text-2xl font-bold text-rose-600">It's a match!</h2>
-            <p className="mt-1 text-gray-600">You and {matchWith.full_name} liked each other.</p>
-            <div className="mt-5 flex gap-3">
-              <button onClick={() => setMatchWith(null)}
-                className="flex-1 rounded-full border py-2 text-gray-700">Keep browsing</button>
-              <Link to="/matches"
-                className="flex-1 rounded-full bg-rose-600 py-2 font-semibold text-white">Go to matches</Link>
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-rose-900/60 px-4">
+          <div className="w-full max-w-sm rounded-[1.75rem] bg-white p-8 text-center">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-marigold-400 text-rose-900">
+              <Heart size={30} fill="currentColor" />
+            </span>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight">It’s a match</h2>
+            <p className="mt-2 text-rose-800/70">You and {matchWith.full_name} liked each other.</p>
+            <div className="mt-6 flex gap-3">
+              <button onClick={() => setMatchWith(null)} className="btn-secondary flex-1">Keep browsing</button>
+              <Link to="/matches" className="btn-primary flex-1">Say hi</Link>
             </div>
           </div>
         </div>

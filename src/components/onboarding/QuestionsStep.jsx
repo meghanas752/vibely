@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import StepButtons from './StepButtons'
+import { Chip, ErrorText, StepHeader } from './ui'
 
 const IMPORTANCE = [
   { value: 1, label: 'A little' },
@@ -10,7 +11,7 @@ const IMPORTANCE = [
 
 export default function QuestionsStep({ userId, onNext, onBack }) {
   const [questions, setQuestions] = useState([])
-  const [answers, setAnswers] = useState({})   // { questionId: { answer, importance } }
+  const [answers, setAnswers] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -19,7 +20,6 @@ export default function QuestionsStep({ userId, onNext, onBack }) {
       const { data: qs } = await supabase.from('questions').select('*').order('id')
       const { data: existing } = await supabase.from('answers')
         .select('question_id, answer, importance').eq('user_id', userId)
-
       const saved = {}
       for (const a of existing ?? []) saved[a.question_id] = { answer: a.answer, importance: a.importance }
       setQuestions(qs ?? [])
@@ -28,72 +28,79 @@ export default function QuestionsStep({ userId, onNext, onBack }) {
     load()
   }, [userId])
 
-  function choose(questionId, field, value) {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: { importance: 2, ...prev[questionId], [field]: value },
-    }))
-  }
+  const choose = (questionId, field, value) =>
+    setAnswers((prev) => ({ ...prev, [questionId]: { importance: 2, ...prev[questionId], [field]: value } }))
+
+  const answeredCount = questions.filter((q) => answers[q.id]?.answer !== undefined).length
 
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    const unanswered = questions.filter((q) => answers[q.id]?.answer === undefined)
-    if (unanswered.length > 0) return setError(`Please answer all questions (${unanswered.length} left).`)
-
+    const left = questions.length - answeredCount
+    if (left > 0) return setError(`Answer every question to continue (${left} left).`)
     setLoading(true)
     const rows = questions.map((q) => ({
-      user_id: userId,
-      question_id: q.id,
-      answer: answers[q.id].answer,
-      importance: answers[q.id].importance,
+      user_id: userId, question_id: q.id,
+      answer: answers[q.id].answer, importance: answers[q.id].importance,
     }))
     const { error } = await supabase.from('answers').upsert(rows)
     setLoading(false)
-
     if (error) return setError(error.message)
     onNext()
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-800">What matters to you?</h2>
-        <p className="text-sm text-gray-600">
-          We use these to find people who match your vibe. Your answers are private.
-        </p>
-      </div>
+      <StepHeader title="What matters to you?"
+        subtitle="We use these to find people who share your values. Your answers stay private; others only see the ones you have in common." />
 
-      {questions.map((q, qi) => (
-        <div key={q.id} className="space-y-2 border-b border-gray-100 pb-4">
-          <p className="font-medium text-gray-800">{qi + 1}. {q.text}</p>
-
-          <div className="flex flex-wrap gap-2">
-            {q.options.map((opt, oi) => (
-              <button type="button" key={oi} onClick={() => choose(q.id, 'answer', oi)}
-                className={`rounded-full border px-3 py-1 text-sm ${answers[q.id]?.answer === oi
-                  ? 'border-rose-600 bg-rose-600 text-white' : 'border-gray-300 text-gray-700'}`}>
-                {opt}
-              </button>
-            ))}
+      {/* Progress */}
+      {questions.length > 0 && (
+        <div>
+          <div className="flex justify-between text-sm font-semibold">
+            <span className="text-rose-800/70">{answeredCount} of {questions.length} answered</span>
           </div>
+          <div className="mt-2 h-2 rounded-full bg-rose-100">
+            <div className="h-2 rounded-full bg-marigold-400 transition-all"
+              style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
 
-          {answers[q.id]?.answer !== undefined && (
-            <div className="flex items-center gap-2 text-xs text-gray-500">
-              <span>How much does this matter?</span>
-              {IMPORTANCE.map((imp) => (
-                <button type="button" key={imp.value} onClick={() => choose(q.id, 'importance', imp.value)}
-                  className={`rounded-full border px-2 py-0.5 ${answers[q.id]?.importance === imp.value
-                    ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-300'}`}>
-                  {imp.label}
-                </button>
+      {questions.map((q, qi) => {
+        const a = answers[q.id]
+        return (
+          <fieldset key={q.id} className={`rounded-2xl border-2 p-5 ${a?.answer !== undefined ? 'border-rose-200 bg-white' : 'border-rose-100 bg-rose-50/50'}`}>
+            <legend className="sr-only">{q.text}</legend>
+            <p className="text-lg font-bold leading-snug">
+              <span className="mr-2 text-rose-400">{qi + 1}.</span>{q.text}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {q.options.map((opt, oi) => (
+                <Chip key={oi} small selected={a?.answer === oi} onClick={() => choose(q.id, 'answer', oi)}>{opt}</Chip>
               ))}
             </div>
-          )}
-        </div>
-      ))}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+            {a?.answer !== undefined && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-rose-100 pt-4">
+                <span className="text-sm font-semibold text-rose-800/70">How much does this matter to you?</span>
+                <div className="inline-flex rounded-full bg-rose-50 p-1">
+                  {IMPORTANCE.map((imp) => (
+                    <button type="button" key={imp.value} aria-pressed={a.importance === imp.value}
+                      onClick={() => choose(q.id, 'importance', imp.value)}
+                      className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                        a.importance === imp.value ? 'bg-rose-900 text-white' : 'text-rose-800/70 hover:text-rose-900'}`}>
+                      {imp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </fieldset>
+        )
+      })}
+
+      <ErrorText>{error}</ErrorText>
       <StepButtons onBack={onBack} loading={loading} />
     </form>
   )
