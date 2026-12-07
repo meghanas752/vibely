@@ -11,7 +11,7 @@ const PLANS = [
 ]
 
 const PREMIUM_BENEFITS = [
-  { icon: Sparkles, title: '10 picks every day', text: 'Twice as many curated profiles, every morning.' },
+  { icon: Sparkles, title: 'Unlimited likes', text: 'Free accounts get 10 likes a day. Premium removes the limit.' },
   { icon: Heart, title: 'See who likes you', text: 'Everyone who already liked you, ready to match instantly.' },
 ]
 
@@ -109,7 +109,7 @@ export default function Premium() {
           </h1>
           <p className="mt-3 max-w-md text-lg text-white/80">
             {isPremium
-              ? 'Enjoy 10 picks a day and see everyone who likes you.'
+                           ? 'Enjoy unlimited likes and see everyone who likes you.'
               : 'Premium adds convenience. Safety and talking to your matches are always free.'}
           </p>
           {isPremium && (

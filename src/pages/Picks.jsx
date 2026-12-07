@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Check, Clock, Flag, Heart, Lock, MapPin, Moon, Sparkles, X } from 'lucide-react'
+import { BadgeCheck, Check, Flag, Heart, Lock, MapPin, Moon, Sparkles, X } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { INTENTS } from '../lib/constants'
@@ -9,6 +9,8 @@ import NavBar from '../components/NavBar'
 import ReportModal from '../components/ReportModal'
 
 const intentLabel = (value) => INTENTS.find((i) => i.value === value)?.label ?? ''
+const BATCH = 20          // how many profiles to load at a time
+const FREE_LIKES = 10     // must match public.free_daily_likes() in the database
 
 // Circular marigold gauge for the compatibility score
 function VibeRing({ score }) {
@@ -30,8 +32,8 @@ function VibeRing({ score }) {
   )
 }
 
-// Time until picks refresh (midnight UTC = 5:30 AM in India)
-function useNextPicksCountdown() {
+// Time until likes reset (midnight UTC = 5:30 AM in India)
+function useResetCountdown() {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000)
@@ -65,10 +67,12 @@ function PickSkeleton() {
 
 export default function Picks() {
   const { user } = useAuth()
-  const countdown = useNextPicksCountdown()
+  const countdown = useResetCountdown()
   const [me, setMe] = useState(null)
   const [picks, setPicks] = useState([])
   const [index, setIndex] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [likesLeft, setLikesLeft] = useState(undefined) // undefined = loading, null = unlimited
   const [reasons, setReasons] = useState([])
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
@@ -80,13 +84,16 @@ export default function Picks() {
     setLoading(true)
     setError('')
 
-    const { data: myProfile } = await supabase.from('profiles')
-      .select('full_name, interests, verification_status').eq('id', user.id).single()
+    const [{ data: myProfile }, { data: left }] = await Promise.all([
+      supabase.from('profiles').select('full_name, interests, verification_status').eq('id', user.id).single(),
+      supabase.rpc('get_likes_left'),
+    ])
     setMe(myProfile)
+    setLikesLeft(left) // a number for free users, null for Premium
 
-    const { data: pickRows, error: rpcError } = await supabase.rpc('get_daily_picks')
+    const { data: pickRows, error: rpcError } = await supabase.rpc('get_feed', { p_limit: BATCH })
     if (rpcError) { setError(rpcError.message); setLoading(false); return }
-    if (!pickRows || pickRows.length === 0) { setPicks([]); setLoading(false); return }
+    if (!pickRows || pickRows.length === 0) { setPicks([]); setHasMore(false); setLoading(false); return }
 
     const ids = pickRows.map((p) => p.pick_user_id)
     const [{ data: profiles }, { data: prompts }, { data: photos }] = await Promise.all([
@@ -114,6 +121,7 @@ export default function Picks() {
 
     setPicks(combined)
     setIndex(0)
+    setHasMore(pickRows.length === BATCH)
     setLoading(false)
   }, [user.id])
 
@@ -121,6 +129,11 @@ export default function Picks() {
 
   const current = picks[index]
   const currentId = current?.id
+
+  // Reached the end of this batch? Load the next one (people already seen are skipped by the server)
+  useEffect(() => {
+    if (!loading && !current && hasMore) loadPicks()
+  }, [loading, current, hasMore, loadPicks])
 
   useEffect(() => {
     if (!currentId) return
@@ -131,15 +144,22 @@ export default function Picks() {
 
   async function act(action) {
     if (!current || acting) return
+    if (action === 'like' && likesLeft === 0) return
     setActing(true)
     setError('')
 
     const { error } = await supabase.from('actions').upsert({
-      from_user: user.id, to_user: current.id, action, created_at: new Date().toISOString(),
+      from_user: user.id, to_user: current.id, action,
     })
-    if (error) { setError(error.message); setActing(false); return }
+    if (error) {
+      setError(error.message)
+      if (action === 'like' && error.message.includes('likes for today')) setLikesLeft(0)
+      setActing(false)
+      return
+    }
 
     if (action === 'like') {
+      if (typeof likesLeft === 'number') setLikesLeft((n) => Math.max(0, n - 1))
       const [a, b] = [user.id, current.id].sort()
       const { data: match } = await supabase.from('matches')
         .select('id').eq('user_a', a).eq('user_b', b).maybeSingle()
@@ -152,69 +172,61 @@ export default function Picks() {
 
   const sharedInterests = current?.interests?.filter((i) => me?.interests?.includes(i)) ?? []
   const firstName = me?.full_name?.split(' ')[0]
+  const outOfLikes = likesLeft === 0
 
   return (
     <div className="min-h-screen">
       <NavBar />
       <main className="mx-auto max-w-lg px-4 pb-32 pt-6 lg:max-w-5xl lg:pb-10">
 
-        {/* Greeting + countdown */}
+        {/* Greeting + likes left */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">
               {greeting()}{firstName ? `, ${firstName}` : ''}
             </h1>
             <p className="mt-1 text-rose-800/70">
-              {loading ? 'Finding people who match your vibe…'
-                : picks.length > 0 ? `${picks.length} picks chosen for you today` : 'Your picks for today'}
+              {loading && picks.length === 0 ? 'Finding people who match your vibe…' : 'Best matches first. Browse as many as you like.'}
             </p>
           </div>
-          <p className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 shadow-sm">
-            <Clock size={15} /> New picks in {countdown}
-          </p>
+          {likesLeft !== undefined && (
+            <p className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 shadow-sm">
+              <Heart size={15} />
+              {likesLeft === null ? 'Unlimited likes' : `${likesLeft} of ${FREE_LIKES} likes left today`}
+            </p>
+          )}
         </div>
 
         {me?.verification_status === 'unverified' && (
           <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-            Your selfie is being reviewed. You can browse now, and you’ll appear in other people’s picks once you’re verified.
+            Your selfie is being reviewed. You can browse now, and others will see you once you’re verified.
           </div>
         )}
         {me?.verification_status === 'rejected' && (
           <div className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
-            We couldn’t verify your selfie. Retake it with your face clearly visible and a ✌️.{' '}
+            We couldn’t verify your selfie. Retake it with your face clearly visible, doing the pose shown.{' '}
             <Link to="/verify" className="font-semibold underline">Retake selfie</Link>
           </div>
         )}
-        {error && <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-
-        {/* Up next: today's lineup */}
-        {!loading && picks.length > 0 && (
-          <div className="mt-6 flex gap-3 overflow-x-auto pb-1" aria-label={`Pick ${Math.min(index + 1, picks.length)} of ${picks.length}`}>
-            {picks.map((p, i) => (
-              <div key={p.id} className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-full bg-rose-200 ${
-                i === index ? 'ring-3 ring-rose-600 ring-offset-2 ring-offset-rose-50' : ''} ${i < index ? 'opacity-50' : ''}`}>
-                {p.previewUrl && <img src={p.previewUrl} alt="" className="h-full w-full scale-125 object-cover blur-sm" />}
-                {i < index && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-rose-900/40 text-white">
-                    <Check size={18} strokeWidth={3} />
-                  </span>
-                )}
-              </div>
-            ))}
+        {outOfLikes && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-marigold-300/40 p-4 text-sm text-rose-900">
+            <span>You’ve used today’s {FREE_LIKES} likes. Keep browsing and passing; likes reset in {countdown}.</span>
+            <Link to="/premium" className="font-bold underline">Get unlimited likes</Link>
           </div>
         )}
+        {error && !outOfLikes && <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
         <div className="mt-6">
-          {loading ? (
+          {loading && !current ? (
             <PickSkeleton />
           ) : !current ? (
             <div className="card mx-auto max-w-lg p-10 text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600">
                 <Moon size={26} />
               </span>
-              <h2 className="mt-4 text-2xl font-extrabold tracking-tight">That’s everyone for today</h2>
+              <h2 className="mt-4 text-2xl font-extrabold tracking-tight">You’ve seen everyone for now</h2>
               <p className="mt-2 text-rose-800/70">
-                Your next picks arrive in {countdown}. Meanwhile, say hi to your matches.
+                New people join every day, so check back soon. Meanwhile, say hi to your matches.
               </p>
               <Link to="/matches" className="btn-primary mt-6">Open matches</Link>
             </div>
@@ -262,11 +274,14 @@ export default function Picks() {
                     <span className="hidden text-sm font-semibold text-rose-800/60 lg:block">Pass</span>
                   </div>
                   <div className="flex flex-col items-center gap-1">
-                    <button onClick={() => act('like')} disabled={acting} aria-label="Like"
-                      className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-600 text-white shadow-xl shadow-rose-600/30 hover:bg-rose-700 active:scale-95 disabled:opacity-50">
+                    <button onClick={() => act('like')} disabled={acting || outOfLikes}
+                      aria-label={outOfLikes ? 'Out of likes for today' : 'Like'}
+                      className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-600 text-white shadow-xl shadow-rose-600/30 hover:bg-rose-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40">
                       <Heart size={34} fill="currentColor" />
                     </button>
-                    <span className="hidden text-sm font-semibold text-rose-800/60 lg:block">Like</span>
+                    <span className="hidden text-sm font-semibold text-rose-800/60 lg:block">
+                      {outOfLikes ? 'Out of likes' : 'Like'}
+                    </span>
                   </div>
                 </div>
               </div>

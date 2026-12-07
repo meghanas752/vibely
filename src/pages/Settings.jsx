@@ -174,7 +174,7 @@ export default function Settings() {
             <Crown size={32} className="flex-shrink-0" />
             <div>
               <h2 className="text-xl font-extrabold tracking-tight">You’re Premium</h2>
-              <p className="text-rose-900/80">10 picks a day and you can see everyone who liked you.</p>
+              <p className="text-rose-900/80">Unlimited likes, and you can see everyone who liked you.</p>
             </div>
           </section>
         ) : (
@@ -182,7 +182,7 @@ export default function Settings() {
             <Sparkles size={32} className="flex-shrink-0 text-marigold-300" />
             <div className="flex-1">
               <h2 className="text-xl font-extrabold tracking-tight">See who already likes you</h2>
-              <p className="text-white/80">Premium adds 10 daily picks and your likes list.</p>
+              <p className="text-white/80">Premium adds unlimited likes and your likes list.</p>
             </div>
             <ChevronRight size={22} />
           </Link>

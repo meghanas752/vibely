@@ -8,11 +8,7 @@ import NavBar from '../components/NavBar'
 
 const MAX_OPEN = 3
 
-const MOVE = {
-  me: { label: 'Your move', className: 'bg-marigold-400 text-rose-900' },
-  them: { label: 'Waiting for her', className: 'bg-white/85 text-rose-900' },
-  anyone: { label: 'Say hi', className: 'bg-white/85 text-rose-900' },
-}
+
 
 // Three bars showing how many conversation slots are used
 function ChatSlots({ used }) {
@@ -133,7 +129,7 @@ export default function Matches() {
                 </h2>
                 <div className="mt-4 flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
                   {fresh.map((m) => {
-                    const move = MOVE[m.first_move] ?? MOVE.anyone
+                   
                     const avatar = avatars[m.other_id]
                     return (
                       <Link key={m.match_id} to={`/chat/${m.match_id}`}
@@ -143,8 +139,8 @@ export default function Matches() {
                             className={`h-full w-full object-cover ${avatar.blurred ? 'scale-110 blur-xl' : ''}`} />
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-rose-900/90 via-rose-900/10 to-transparent" />
-                        <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${move.className}`}>
-                          {move.label}
+                                                <span className="absolute left-3 top-3 rounded-full bg-marigold-400 px-3 py-1 text-xs font-bold text-rose-900">
+                          Say hi
                         </span>
                         <div className="absolute inset-x-0 bottom-0 p-4 text-white">
                           <p className="text-2xl font-extrabold tracking-tight">{m.other_name}, {getAge(m.other_dob)}</p>
@@ -222,7 +218,7 @@ export default function Matches() {
               <ul className="mt-4 grid gap-5 sm:grid-cols-3">
                 <li className="flex gap-3">
                   <MessageCircleHeart className="flex-shrink-0 text-rose-600" size={22} />
-                  <p className="text-sm text-rose-800/75">In man–woman matches, she sends the first message.</p>
+                  <p className="text-sm text-rose-800/75">Either of you can say hi first. Your shared answers make easy openers.</p>
                 </li>
                 <li className="flex gap-3">
                   <Lock className="flex-shrink-0 text-rose-600" size={22} />

@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom'
 import { HandHeart, Lock, MessageCircleHeart, ShieldCheck, Sparkles } from 'lucide-react'
 import Logo from '../components/Logo'
 const STEPS = [
-  { icon: ShieldCheck, title: 'Get verified', text: 'A quick selfie with a ✌️ keeps every profile real. Unverified profiles never appear in anyone’s picks.' },
-  { icon: Sparkles, title: 'Get 5 picks a day', text: 'Matched on values, intent and interests, and we show you why you’d click.' },
-  { icon: MessageCircleHeart, title: 'Talk before photos', text: 'Photos unlock once you’ve both replied. In man–woman matches, she sends the first message.' },
+  { icon: ShieldCheck, title: 'Get verified', text: 'A quick live selfie in a random pose keeps every profile real. Unverified profiles never appear to anyone.' },
+  { icon: Sparkles, title: 'Browse by compatibility', text: 'People are ranked by values, intent and interests, and we show you why you’d click. 10 likes a day keeps every like meaningful.' },
+  { icon: MessageCircleHeart, title: 'Talk before photos', text: 'Photos unlock once you’ve both replied. Either of you can say hi first.' },
   { icon: HandHeart, title: 'No ghosting', text: 'Up to 3 open chats at a time, and a kind goodbye when it’s not a fit.' },
 ]
 
@@ -63,8 +63,7 @@ export default function Home() {
               Swipe less.<br />Talk more.
             </h1>
             <p className="mt-6 max-w-md text-lg text-rose-800/80">
-              Vibely shows you five verified people a day, tells you why you’d click, and keeps
-              photos hidden until you’ve both said something real.
+             Vibely shows you verified people ranked by how well you’d click, tells you why, and keeps photos hidden until you’ve both said something real.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/signup" className="rounded-full bg-rose-600 px-7 py-3 font-semibold text-white hover:bg-rose-700">

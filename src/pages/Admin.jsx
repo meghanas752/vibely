@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { REPORT_REASONS } from '../lib/constants'
 import { getAge } from '../lib/utils'
 import NavBar from '../components/NavBar'
+import AdminEvents from '../components/AdminEvents'
 
 const reasonLabel = (v) => REPORT_REASONS.find((r) => r.value === v)?.label ?? v
 
@@ -81,6 +82,7 @@ export default function Admin() {
     { id: 'verify', label: `Verifications (${pending.length})` },
     { id: 'reports', label: `Reports (${pendingReports})` },
     { id: 'appeals', label: `Appeals (${pendingAppeals})` },
+    { id: 'events', label: 'Events' },
   ]
   const nameOf = (id) => people[id]?.full_name ?? 'Unknown'
 
@@ -193,6 +195,8 @@ export default function Admin() {
             ))}
           </div>
         )}
+                {/* EVENTS */}
+        {tab === 'events' && <AdminEvents />}
       </main>
     </div>
   )
